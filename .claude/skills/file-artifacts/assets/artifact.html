@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Artifact starter</title>
+<style>
+:root{color-scheme:light;--paper:#f7f8fa;--panel:#fff;--ink:#20262d;--muted:#535f6c;--rule:#cbd2da;--accent:#215c9d;--good:#23623a;--warn:#855100;--bad:#9a3030}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--paper:#15191d;--panel:#1d2329;--ink:#e7ecf1;--muted:#a8b3c0;--rule:#48525e;--accent:#96c5fa;--good:#99d6ac;--warn:#eac27e;--bad:#f2a6a6}}
+:root[data-theme="dark"]{color-scheme:dark;--paper:#15191d;--panel:#1d2329;--ink:#e7ecf1;--muted:#a8b3c0;--rule:#48525e;--accent:#96c5fa;--good:#99d6ac;--warn:#eac27e;--bad:#f2a6a6}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:960px;margin:auto;padding:32px clamp(16px,4vw,40px) 72px;display:grid;gap:28px}header,section{display:grid;gap:12px;min-width:0}h1,h2,p{margin:0}h1{font-size:clamp(26px,5vw,36px);line-height:1.15;letter-spacing:-.02em}h2{font-size:21px}p{max-width:72ch}a{color:var(--accent);text-underline-offset:3px}code{font:13px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}.muted{color:var(--muted)}.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px}select,button{font:inherit;color:var(--ink);background:var(--panel);padding:6px 10px;border:1px solid var(--rule);border-radius:4px}.panel,details{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:18px}summary{cursor:pointer;font-weight:600}details p{margin-top:12px}:focus-visible{outline:2px solid var(--accent);outline-offset:4px}.sheet{overflow-x:auto;border:1px solid var(--rule);border-radius:6px}table{border-collapse:collapse;min-width:520px;width:100%;font-size:14px}th,td{text-align:left;padding:12px;border-bottom:1px solid var(--rule);vertical-align:top}tr:last-child td{border:0}.status{font-weight:600}.status.good{color:var(--good)}.status.warn{color:var(--warn)}.status.bad{color:var(--bad)}ul{padding-left:22px;margin:0}li+li{margin-top:6px}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<main>
+<header>
+  <div class="toolbar"><span class="muted">Standalone artifact · example content</span><label>Theme <select id="theme" aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div>
+  <h1>Artifact starter</h1>
+  <p>State the finding or decision first. Keep evidence dates, source pointers and remaining work nearby.</p>
+  <p class="muted">Local file · no hosted copy · no editable state</p>
+</header>
+<section class="panel" aria-labelledby="finding"><h2 id="finding">Finding</h2><p>Use this panel for the concrete result, its implication and the next decision. Replace these examples when creating an artifact.</p></section>
+<section aria-labelledby="evidence"><h2 id="evidence">Evidence and status</h2><div class="sheet" tabindex="0" role="region" aria-label="Evidence table, scroll horizontally on narrow screens"><table><thead><tr><th scope="col">Source</th><th scope="col">State</th><th scope="col">What it establishes</th></tr></thead><tbody><tr><td>Local source revision</td><td><span class="status good">Verified</span></td><td>Record the exact revision and check performed.</td></tr><tr><td>Hosted copy</td><td><span class="status warn">Unknown</span></td><td>Local editing does not establish hosted synchronization.</td></tr></tbody></table></div></section>
+<details><summary>Details and limitations</summary><p>Keep longer reasoning here. Link a separate source or handoff when the material is substantial. If the artifact gains editable state, give it a portable export and explicit persistence behavior.</p></details>
+</main>
+<script>
+document.getElementById('theme').addEventListener('change',function(){if(this.value==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',this.value);});
+</script>
+</html>

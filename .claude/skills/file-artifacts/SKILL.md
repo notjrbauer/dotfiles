@@ -1,68 +1,56 @@
 ---
 name: file-artifacts
-description: Save published Claude artifacts both to claude.ai and locally — publish or update the page, write the HTML source into billing-docs/design/, add its row to the registry, and regenerate the doc index. Use when the user says "file the artifacts", "save the artifacts", "back up my artifacts", or asks where an artifact went; and run it as the finishing step after creating or updating any artifact.
+description: File or recover local HTML artifacts, portable editable data and concise handoffs; track optional hosted copies without assuming client-specific publication tools. Use when saving artifacts, finding their source, or continuing one in another client.
 ---
 
-# Filing an artifact
+# File artifacts
 
-An artifact lives in two places and both have to be kept: the **published page** on claude.ai
-(survives sessions, private until shared) and the **HTML source** in `~/dev/billing-docs/design/`
-(survives claude.ai, greppable, version-controlled alongside the notes). A scratchpad copy is neither
-— `/private/tmp/...` is session-scoped and gets cleaned.
+Use the same files from Claude, OMP and Codex. A saved local artifact does not
+require publication. Discover capabilities before selecting a hosted adapter;
+`Artifact`, `ArtifactData`, browser access and publishing APIs are optional.
 
-## Before creating anything
+## File locally
 
-```
-Artifact({action: "list"})
-```
+1. Find the existing artifact by stable ID, source path and registry before
+   creating one. Preserve its title and any hosted URLs; prefer updating it.
+2. Keep source in the user's repository, never only in a temporary directory or
+   browser storage. Follow the repository's registry and handoff. Preserve
+   existing `index:` and `published:` comments and record the hosted URL when
+   there is one.
+3. For editable state, retain portable JSON/CSV alongside the view. Record a
+   stable artifact ID, source/view paths, source revision or hash, evidence as-of
+   date, status, optional hosted URLs with explicit sync state, and supersession
+   pointers in a small `<slug>.manifest.json`. Use relative paths within the repo.
+   A recent file save does not refresh old evidence.
+4. Check the rendered artifact and its controls, keyboard operation, narrow
+   layout, light/dark appearance and persistence after reload. The standalone
+   [HTML starter](assets/artifact.html) supplies restrained styling without
+   network resources. Use it when helpful; keep existing visual identity for edits.
+5. Update the project's registry and run its index and verification commands.
+   Report the local paths and hosted sync state.
 
-Ten-plus already exist. A near-duplicate splits the shared link and leaves people reading the stale
-half — this has happened (*The Rollup Crosswalk* duplicated *Rollup Column Atlas*). Prefer updating.
+## Editable trackers and hosted copies
 
-## The four steps
+Read each artifact's manifest/handoff for authority. Do not replace live hosted
+state with an exported HTML baseline. Before migration, retain a raw live export,
+reconcile stable IDs and local pending changes, and preserve the old snapshot.
+If live access is unavailable, mark it UNKNOWN and keep edits as pending local
+drafts. Import explicitly, reject conflicting versions, and make export/reload
+behavior visible in the UI. Browser persistence is never the sole handoff.
 
-**1. Publish.** New artifact: `file_path` only. Existing one: `file_path` **and** `url=<the link>`.
-Publishing without `url` from a conversation that did not create it makes a *separate* artifact.
+Publication needs authorization for that destination; a local filing request is
+not permission to upload or publish. With an available authorized adapter, read
+its current capabilities, inspect the target, and update the existing hosted
+object/URL. If Claude's Artifact tool is present, list before creating and pass
+`url=` when updating. Reread the result before marking it SYNCED. An HTML upload
+alone does not synchronize database-backed statuses. Never claim a hosted copy is
+private merely because it was created by an artifact tool; preserve and verify
+its actual access settings. If the adapter is absent, finish local filing and
+state the remaining hosted step without inventing calls or duplicate copies.
 
-**2. Save the source** to `~/dev/billing-docs/design/<slug>.html` with the folder's two-line header
-(`credit-pools-artifact.html` is the model):
+## Handoff
 
-```html
-<!-- index: what it is (repo: … · TICKET) -->
-<!-- published: https://claude.ai/code/artifact/<uuid> -->
-```
-
-Line 1 is what the index generator renders. Line 2 is how the next session finds the URL without
-having to list.
-
-**3. Register it** in `~/dev/billing-docs/design/artifacts.md`: add or update the row under the right
-theme heading, with tags, repo/ticket, source path and URL. Keep the tag vocabulary small — it is a
-lookup surface, not a taxonomy.
-
-**4. Reindex.**
-
-```
-cd ~/dev/billing-docs && make index && make check
-```
-
-`make check` fails if the index is stale, so skipping this breaks the next person's run. A
-`PostToolUse` hook on the Artifact tool (`~/.claude/hooks/artifact-reindex.sh`) also does step 4
-automatically, but it only covers sessions started after that hook was registered — run it anyway.
-
-## Filing artifacts that only exist on claude.ai
-
-Most published artifacts have no local source. To adopt one:
-
-```
-Artifact({action: "list"})            # find the URL
-WebFetch(url, "return the full HTML") # read the page back
-```
-
-Then write it to `design/` with the two comment lines and continue from step 3.
-
-## Rules that do not bend
-
-- **Never publish a file you have not read**, including one the user says is fine.
-- Artifacts are private until shared from the page's share menu, so publishing is not sending. But
-  the contents are still governed by the privacy rules in `~/dev/CLAUDE.md` — sharing is John's call.
-- Keep `<title>`, favicon and URL stable across updates. People find a tab by its icon.
+Keep `<slug>.handoff.md` short: task, repository and revision, adopted decisions,
+evidence/checks, remaining work and exact source pointers. Link long explanations
+and historical evidence instead of copying a conversation. Preserve dates,
+uncertainty and sync status so the next client can resume without guessing.
