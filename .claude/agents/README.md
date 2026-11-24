@@ -78,6 +78,9 @@ each rule says to verify version-specific claims at the source instead.
   the installed `review-billing-pr` workflow for revision capture and delivery.
 - `file-artifacts` — local source, portable data and a handoff across clients;
   hosted publication is optional. Also linked into `~/.agents/skills`.
+- [lsp-debug](../skills/lsp-debug/SKILL.md) — find symbol references and inspect
+  runtime values in Codex, Claude or OMP. Ask “Who calls this method?” or
+  “Stop in the failing Go test and show me the retry count.”
 - [writing-modes](../skills/writing-modes/SKILL.md) — ADHD-friendly replies,
   product explanations, source summaries and agent handoffs. One entry serves
   Claude, Codex and OMP. Eng and pstack supply prose cleanup.

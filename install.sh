@@ -190,6 +190,7 @@ link_ai_workflow() {
   for skills_root in "$HOME/.claude/skills" "$HOME/.agents/skills"; do
     [ ! -L "$skills_root" ] || continue
     link "$DOTFILES/.claude/skills/file-artifacts" "$skills_root/file-artifacts"
+    link "$DOTFILES/.claude/skills/lsp-debug" "$skills_root/lsp-debug"
     link "$DOTFILES/.claude/skills/writing-modes" "$skills_root/writing-modes"
   done
 }
