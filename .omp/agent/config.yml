@@ -52,6 +52,14 @@ disabledProviders:
   - claude-plugins
   - agent-plugins
 hideThinkingBlock: true
+display:
+  hideToolActivity: true
+todo:
+  eager: preferred
+tasks:
+  todoClearDelay: 5
+extensionRenderers:
+  assistantText: true
 memory:
   backend: mnemopi
 tools:

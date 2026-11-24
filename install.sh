@@ -6,7 +6,7 @@
 # --omp-agents links only the OMP reviewer definitions.
 # --billing-knowledge links only skills from the existing private knowledge source.
 # --ai-workflow links the shared workflow skills and OMP reviewers.
-# --omp-progress links only the read-only Herdr progress monitor.
+# --clean-view links the Herdr checklist popup and its shortcut.
 # --echospool links the sibling EchoSpool skill and launcher on demand.
 set -euo pipefail
 
@@ -186,11 +186,17 @@ link_ai_workflow() {
   link_omp_skill_sources
   link_shared_livekit_skills
   link_children "$DOTFILES/.omp/agent/agents" "$HOME/.omp/agent/agents"
+  link "$DOTFILES/.omp/agent/extensions/progress-headings.ts" "$HOME/.omp/agent/extensions/progress-headings.ts"
   for skills_root in "$HOME/.claude/skills" "$HOME/.agents/skills"; do
     [ ! -L "$skills_root" ] || continue
     link "$DOTFILES/.claude/skills/file-artifacts" "$skills_root/file-artifacts"
     link "$DOTFILES/.claude/skills/writing-modes" "$skills_root/writing-modes"
   done
+}
+
+link_clean_view() {
+  link "$DOTFILES/.config/herdr/clean-view" "$XDG_CONFIG_HOME/herdr/clean-view"
+  link "$DOTFILES/.config/herdr/omp-progress.py" "$XDG_CONFIG_HOME/herdr/omp-progress.py"
 }
 
 if [ "$#" -gt 0 ]; then
@@ -200,10 +206,11 @@ if [ "$#" -gt 0 ]; then
       --omp-agents) link_children "$DOTFILES/.omp/agent/agents" "$HOME/.omp/agent/agents"; exit 0 ;;
       --billing-knowledge) link_billing_knowledge; exit 0 ;;
       --ai-workflow) link_ai_workflow; exit 0 ;;
-      --omp-progress) link "$DOTFILES/.config/herdr/omp-progress.py" "$XDG_CONFIG_HOME/herdr/omp-progress.py"; exit 0 ;;
+      --omp-progress) link_clean_view; exit 0 ;;
+      --clean-view) link_clean_view; link "$DOTFILES/.config/herdr/config.toml" "$XDG_CONFIG_HOME/herdr/config.toml"; exit 0 ;;
     esac
   fi
-  echo "Usage: $0 [--omp-agents | --billing-knowledge | --ai-workflow | --omp-progress | --echospool]" >&2
+  echo "Usage: $0 [--omp-agents | --billing-knowledge | --ai-workflow | --clean-view | --omp-progress | --echospool]" >&2
   exit 2
 fi
 
@@ -405,7 +412,7 @@ done
 # diff before committing. The herdr<->omp bridge in ~/.omp/agent/extensions is
 # herdr-managed (herdr integration install omp) and stays local.
 link "$DOTFILES/.config/herdr/config.toml" "$XDG_CONFIG_HOME/herdr/config.toml"
-link "$DOTFILES/.config/herdr/omp-progress.py" "$XDG_CONFIG_HOME/herdr/omp-progress.py"
+link_clean_view
 for f in config.yml mcp.json AGENTS.md lsp.json dap.json; do
   link "$DOTFILES/.omp/agent/$f" "$HOME/.omp/agent/$f"
 done

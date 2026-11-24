@@ -116,6 +116,39 @@ For a product rewrite or handoff, select the audience first and polish the
 draft afterward. Eng-mode supplies `unslop` in OMP. Pstack supplies it in
 Claude and Codex, along with `deslop` for cleaning up a code diff.
 
+## Terminal views
+
+Start `omp` in your usual project pane and type `/eng-mode <task>`. As Eng-mode
+records work, OMP shows the active phase and upcoming tasks above the prompt.
+Keep chatting in that pane. The checklist updates there across messages and
+clears five seconds after all tasks finish. Short questions can have no checklist.
+Use `/todo expand` to see all phases, `/todo collapse` to return to the compact
+view, or `/todo` to inspect the recorded list after it clears.
+
+Tool activity starts hidden. **Ctrl+Shift+O** changes that saved preference.
+With activity visible, **Ctrl+O** expands the output.
+
+OMP emphasizes plain progress labels such as `Step 1/3:` and `Phase 2/4:`
+when they start a line in an assistant reply. The native renderer changes
+only the terminal display. `./install.sh --ai-workflow` installs it.
+
+For a larger checklist in Herdr, focus an OMP, Codex or Claude agent and
+press **Ctrl+A**, then **i**. This optional popup reads that agent's recorded checklist
+(OMP todos, Codex plans or Claude tasks/todos). A moving bar marks work in
+progress. **Space** folds the list, **↑/↓** scroll and **q** returns to the agent.
+The popup makes no model calls and adds no tools to the agent's context.
+
+`./install.sh --clean-view` installs the popup and keybinding. An existing
+Herdr client can pick up the binding with **Ctrl+A**, then **Shift+R**.
+The checklist layout and ten-cell meters are adapted from
+[Integralist's Clean View](https://github.com/Integralist/pi-clean-view).
+In the original Pi extension, `/simple` toggles the inline view and
+**Ctrl+Space** opens the active task inspector. **Ctrl+A**, then **i** is
+the local Herdr binding.
+His [Claude plugin](https://github.com/Integralist/agent-skills/tree/1d7fcc44a15104e207b851311520ed4a0afd469d/.claude/plugins/clean-view)
+also offers per-task logs and can require a plan before a tool runs. The Herdr
+shortcut displays progress recorded by the focused client.
+
 ## What's deliberately absent
 
 - **`ai-claude-specialist`** — the built-in `claude-code-guide` agent covers

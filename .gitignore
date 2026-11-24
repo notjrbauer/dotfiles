@@ -38,6 +38,10 @@ bin/
 .config/herdr/*
 !.config/herdr/config.toml
 !.config/herdr/omp-progress.py
+!.config/herdr/clean-view/
+.config/herdr/clean-view/*
+!.config/herdr/clean-view/*.ts
+!.config/herdr/clean-view/LICENSE
 .omp/*
 !.omp/AGENTS.md
 !.omp/agent/
@@ -49,3 +53,6 @@ bin/
 !.omp/agent/dap.json
 !.omp/agent/rules/
 !.omp/agent/agents/
+!.omp/agent/extensions/
+.omp/agent/extensions/*
+!.omp/agent/extensions/progress-headings.ts
