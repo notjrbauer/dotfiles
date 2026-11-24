@@ -194,6 +194,8 @@ in two places without you looking:
   clears it, by `C-a n` and by a session switch alike; so does the session
   ending. `monitor-activity` stays off — an agent streams output continuously,
   so activity flagged every agent window permanently and meant nothing.
+- **Focus** uses Catppuccin green for the selected window's tab text and the
+  active pane's border and title. In a split, the green title follows the cursor.
 - **The pane border** shows each pane's title. Codex and Claude Code put the
   task there, Neovim shows the file, and a shell shows its directory or command.
 - **The window list** shows  and Codex's task title, or 󱚝 and Claude's title,
