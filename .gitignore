@@ -33,6 +33,7 @@ bin/
 .config/herdr/*
 !.config/herdr/config.toml
 .omp/*
+!.omp/AGENTS.md
 !.omp/agent/
 .omp/agent/*
 !.omp/agent/config.yml
