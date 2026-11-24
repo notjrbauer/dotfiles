@@ -11,6 +11,9 @@
 font-family = JetBrains Mono
 font-style = SemiBold
 font-size = 14
+# Give shell text a little more stroke weight on macOS.
+font-thicken = true
+font-thicken-strength = 128
 # wezterm: bold_brightens_ansi_colors = true (bold-is-bright is a deprecated
 # alias since 1.2.0; bold-color = bright is the current spelling)
 bold-color = bright
