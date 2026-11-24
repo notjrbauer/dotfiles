@@ -189,20 +189,20 @@ in two places without you looking:
 - **the badge.** Claude hooks run `~/.config/tmux/tmux-agent-state`, which sets a
   window option the window list renders: a red `!` means that window wants you
   (a permission prompt, an elicitation, or a session that died on an API
-  error), a green `*` means it finished while you were elsewhere — "elsewhere"
-  includes another session, not just another window. Moving to the window
+  error). A green `*` means it finished with no background tasks while you were
+  in another window or session. Moving to the window
   clears it, by `C-a n` and by a session switch alike; so does the session
   ending. `monitor-activity` stays off — an agent streams output continuously,
   so activity flagged every agent window permanently and meant nothing.
-- **the pane border.** Every pane's border shows its title: Claude Code writes
-  its current task there, Neovim its file, and a shell its directory (or the
-  running command). So a glance at a window says what each pane is doing.
-- **the window list.** A window whose active pane is a Claude shows 󱚝 and the
-  agent's live title instead of the window name (its `pane_current_command` is
-  `claude`; older builds reported the version string, and `.tmux.conf` matches
-  both). A green `*` only
-  appears when the agent has nothing running in the background — a `Stop`
-  with background tasks still going is not "done".
+- **The pane border** shows each pane's title. Codex and Claude Code put the
+  task there, Neovim shows the file, and a shell shows its directory or command.
+- **The window list** shows  and Codex's task title, or 󱚝 and Claude's title,
+  when that agent is the active pane. Codex shows the first two task words
+  and keeps the next item in a comma-separated list, as in `Improve tmux…`
+  and `Audit omp, herdr…`. Both agents cap titles at 24 columns.
+  Auto-named Neovim tabs show the file and shell tabs show the directory name.
+  File and directory labels can use 28 columns or more when there's room.
+  On crowded lines tmux scrolls the list to keep the selected tab visible.
 - **session names.** A `SessionStart` hook names every session `<repo>@<branch>`
   (unless you `/rename`d it), so `claude -r dotfiles@main` resumes by name and
   `C-a a` shows something readable. `terminalTitleFromRename` is off so the
