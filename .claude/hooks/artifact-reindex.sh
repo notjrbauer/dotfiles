@@ -1,18 +1,22 @@
 #!/bin/sh
-# PostToolUse(Artifact): keep billing-docs STATUS.md section 6 in step with the
-# artifact sources saved under design/.
-#
-# The generator reads each file's first-line `<!-- index: ... -->` comment, so a
-# newly saved .html source only appears in the tree once it is re-run. Doing it
-# here means `make check` stays green without anyone remembering.
-#
-# Never fails the tool call: the publish has already happened by this point, and
-# a stale index is not worth surfacing as a tool error. No-op when the repo is
-# absent, which is every machine that is not John's laptop.
+# PostToolUse(Artifact). Refresh the index belonging to the local source.
+# Local-only edits in any client follow the filing skill's refresh step.
 set -u
 
-gen="$HOME/dev/billing-docs/tools/build-index.py"
-[ -f "$gen" ] || exit 0
-
-python3 "$gen" >/dev/null 2>&1 || true
-exit 0
+source_path=$(jq -er '
+  (.tool_input.file_path // ".") as $p | select($p | type == "string") |
+  if ($p | startswith("/")) then $p
+  elif (.cwd | strings | startswith("/")) then .cwd + "/" + $p
+  else empty end
+' 2>/dev/null) || exit 0
+directory=$(CDPATH='' cd -P "$(dirname "$source_path")" 2>/dev/null && pwd -P) || exit 0
+docs="$HOME/dev/billing-docs"
+knowledge="$HOME/dev/billing-knowledge"
+case "$directory/" in
+  "$knowledge/"*)
+    [ -f "$knowledge/tools/knowledge.py" ] || exit 0
+    python3 "$knowledge/tools/knowledge.py" refresh >/dev/null ;;
+  "$docs/"*)
+    [ -f "$docs/tools/build-index.py" ] || exit 0
+    python3 "$docs/tools/build-index.py" >/dev/null ;;
+esac
