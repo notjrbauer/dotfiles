@@ -32,6 +32,7 @@ bin/
 # Nothing else should ever be copied in here, but guard the obvious spill.
 .config/herdr/*
 !.config/herdr/config.toml
+!.config/herdr/omp-progress.py
 .omp/*
 !.omp/AGENTS.md
 !.omp/agent/

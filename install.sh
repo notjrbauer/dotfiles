@@ -272,6 +272,7 @@ done
 # diff before committing. The herdr<->omp bridge in ~/.omp/agent/extensions is
 # herdr-managed (herdr integration install omp) and stays local.
 link "$DOTFILES/.config/herdr/config.toml" "$XDG_CONFIG_HOME/herdr/config.toml"
+link "$DOTFILES/.config/herdr/omp-progress.py" "$XDG_CONFIG_HOME/herdr/omp-progress.py"
 for f in config.yml mcp.json AGENTS.md lsp.json dap.json; do
   link "$DOTFILES/.omp/agent/$f" "$HOME/.omp/agent/$f"
 done
