@@ -6,7 +6,12 @@
 # a shell that bails early would write history into this repo.
 .config/zsh/.zsh_history
 .config/AWSVPNClient/*
-.config/*/*.log
+*.log
+*.log.*
+logs/
+*.key
+*.p12
+*.pfx
 bin/
 *.swp
 .backup

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pre-commit: refuse to stage anything that looks like a credential.
+# Pre-commit: block logs, key files and credential-like additions.
 #
 # This repo is public, and several tracked files are symlink targets that tools
 # write to on their own — ~/.omp/agent/config.yml, ~/.config/zsh. So a secret can
@@ -7,17 +7,23 @@
 # ~/.zshenv.local or ~/.gitconfig.local, both untracked and outside the repo.
 set -e
 
+blocked=$(git diff --cached --name-only --diff-filter=ACMRT -- \
+  ':(glob,icase)**/*.log' ':(glob,icase)**/*.log.*' ':(glob,icase)**/logs/**' \
+  ':(glob,icase)**/*.key' ':(glob,icase)**/*.p12' ':(glob,icase)**/*.pfx' \
+  ':(glob)**/id_rsa' ':(glob)**/id_ed25519' ':(glob)**/id_ecdsa' ':(glob)**/id_dsa')
+if [ -n "$blocked" ]; then
+  printf 'pre-commit: remove staged logs or key files:\n%s\n' "$blocked" >&2
+  exit 1
+fi
+
 [ "${SKIP_SECRET_SCAN:-}" = "1" ] && exit 0
 
 # Matches only added lines, so a placeholder already in history won't trip this.
 pat='gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|glpat-[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
 
-# --text (and grep -a): without them a token inside a file git calls binary
-# shows up only as "Binary files differ" / "Binary file matches" and is never
-# scanned. '^\+[^+]' drops the '+++ b/path' header, which a plain '^+' matched
-# — a FILENAME shaped like a key tripped the scan, and then -G found no such
-# line, so the report was empty.
-if git diff --cached -U0 --no-color --text | grep -aE '^\+[^+]|^\+$' | grep -aqE "$pat"; then
+# A distinct addition marker also catches lines whose content starts with "+".
+# --text and grep -a include added content in files Git classifies as binary.
+if git diff --cached -U0 --no-color --no-ext-diff --no-textconv --text --output-indicator-new='>' | grep -a '^>' | grep -aqE "$pat"; then
 	echo "pre-commit: a staged line looks like a credential. In:"
 	git diff --cached --name-only -G"$pat" | sed 's/^/  /'
 	echo
