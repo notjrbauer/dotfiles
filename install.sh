@@ -7,6 +7,7 @@
 # --billing-knowledge links only skills from the existing private knowledge source.
 # --ai-workflow links the shared workflow skills and OMP reviewers.
 # --omp-progress links only the read-only Herdr progress monitor.
+# --echospool links the sibling EchoSpool skill and launcher on demand.
 set -euo pipefail
 
 # pwd -P (physical path) so link targets match the Makefile's $(realpath) —
@@ -161,6 +162,24 @@ link_shared_livekit_skills() {
   done
 }
 
+link_echospool() {
+  local source="${ECHOSPOOL_SOURCE:-$(dirname "$DOTFILES")/echospool}" skills_root
+  if [[ ! -f "$source/skills/echospool/SKILL.md" ||
+        ! -f "$source/scripts/herdr-echospool" || ! -x "$source/scripts/herdr-echospool" ]]; then
+    printf 'EchoSpool needs skills/echospool/SKILL.md and an executable scripts/herdr-echospool in %s. Set ECHOSPOOL_SOURCE to the checkout.\n' "$source" >&2
+    return 1
+  fi
+  source=$(CDPATH='' cd -- "$source" && pwd -P)
+  for skills_root in "$HOME/.claude/skills" "$HOME/.agents/skills"; do
+    if [ -L "$skills_root" ]; then
+      echo "skip: $skills_root is a directory symlink" >&2
+      continue
+    fi
+    link "$source/skills/echospool" "$skills_root/echospool"
+  done
+  link "$source/scripts/herdr-echospool" "$HOME/.local/bin/herdr-echospool"
+}
+
 link_ai_workflow() {
   local skills_root
   link_billing_knowledge
@@ -177,13 +196,14 @@ link_ai_workflow() {
 if [ "$#" -gt 0 ]; then
   if [ "$#" -eq 1 ]; then
     case "$1" in
+      --echospool) link_echospool; exit 0 ;;
       --omp-agents) link_children "$DOTFILES/.omp/agent/agents" "$HOME/.omp/agent/agents"; exit 0 ;;
       --billing-knowledge) link_billing_knowledge; exit 0 ;;
       --ai-workflow) link_ai_workflow; exit 0 ;;
       --omp-progress) link "$DOTFILES/.config/herdr/omp-progress.py" "$XDG_CONFIG_HOME/herdr/omp-progress.py"; exit 0 ;;
     esac
   fi
-  echo "Usage: $0 [--omp-agents | --billing-knowledge | --ai-workflow | --omp-progress]" >&2
+  echo "Usage: $0 [--omp-agents | --billing-knowledge | --ai-workflow | --omp-progress | --echospool]" >&2
   exit 2
 fi
 

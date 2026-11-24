@@ -1,0 +1,93 @@
+# EchoSpool on demand
+
+EchoSpool lets Codex, Claude Code and interactive OMP consult an independently
+running agent over A2A. The sibling `../echospool` checkout owns the shared
+caller skill and Herdr launcher. Install their links from this checkout.
+
+```sh
+./install.sh --echospool
+```
+
+Set `ECHOSPOOL_SOURCE` to an absolute checkout path when it lives elsewhere.
+The installer links the same skill into `~/.agents/skills/echospool` for Codex
+and `~/.claude/skills/echospool` for Claude Code. The launcher is linked at
+`~/.local/bin/herdr-echospool`. Existing real files and foreign symlinks receive
+the installer's normal backup treatment. Rerunning keeps existing correct links.
+
+## Find a peer by skill
+
+Ask “Use EchoSpool to find a Go reviewer for this diff and its tests. Verify
+the findings locally.” OMP finds the shared caller skill in `~/.claude/skills`.
+The caller reads live Agent Cards from configured origins and selects a peer
+that advertises the requested skill. To see what is available, run these
+metadata-only commands.
+
+```sh
+echospool discover
+reviewer=$(echospool discover -skill go-diff-review -one) &&
+  a2a card get "$reviewer"
+```
+
+If several reviewers match, inspect `echospool discover -skill go-diff-review`
+and select one with `-peer ID`. With zero matches, check the configured origins
+and whether the service is running. Atlas and Nova are the default peer IDs.
+Atlas implements the built-in Go review. It receives the selected text, can
+ask for clarification and returns a review artifact. Keep the chosen origin,
+task ID and context ID when replying to a clarification.
+[Discovery and peer configuration](../../echospool/README.md#find-an-agent-by-what-it-can-do)
+
+## Choose where new work belongs
+
+| Need | Where it runs |
+| --- | --- |
+| Apply a writing mode, save a file artifact or follow a project checklist | The current client loads the relevant local skill. In OMP, eng-mode coordinates the session's work. |
+| Scout a checkout or give a diff a fresh local review | A native subagent gets a bounded task and returns findings. See the [existing agents and OMP adapters](../.claude/agents/README.md). |
+| Consult the same independent specialist from several clients | The specialist runs its own service and publishes an Agent Card with the skills it implements. Its process owns its tools, access and task state. |
+
+Adding a local `SKILL.md` makes instructions available to the clients that
+discover it. To offer that behavior over A2A, implement and test it on the
+receiving service before advertising it on its card.
+
+## Run a built-in recipient from Herdr
+
+To start Atlas from Herdr after Kafka is ready, run
+`ECHOSPOOL_OMP_LOGIN=1 ECHOSPOOL_MODEL=anthropic/claude-sonnet-4-6 herdr-echospool --review "$PWD" "$HOME/.local/state/echospool/atlas-review"`
+to use your existing OMP Anthropic login. You can also use the reviewer state path for
+its isolated login. The general Nova launcher uses the separate path shown
+below. The [EchoSpool guide](../../echospool/README.md#start-the-reviewer)
+covers plain terminal startup, returning clarification and reading the result.
+
+Build `echospool` and install the official `a2a` CLI separately. With Kafka
+running, start the launcher from a Herdr pane:
+
+```sh
+herdr-echospool /absolute/synthetic-workspace /absolute/echospool-state
+```
+
+It creates a separate workspace with OMP, gateway and observer panes. It does
+not install plugins, enable unrestricted execution or change global prompts.
+Ask Codex or Claude Code to use the EchoSpool skill for the same standard A2A
+call. Supply only the synthetic question or the project context explicitly
+chosen for the recipient. The local dashboard shows message text by default.
+Set `ECHOSPOOL_OBSERVER_TEXT=0` when launching Herdr for a metadata-only view.
+Select a conversation to follow its turns, or choose **Needs attention** to
+find a late reply or routing problem. **Kafka trace** shows the underlying
+topic, partition and offset.
+
+For an OAuth login, authenticate the receiver's dedicated home once. Run this
+in an interactive terminal, using the same state path you pass to the launcher.
+
+```sh
+state="$HOME/.local/state/echospool/nova"
+mkdir -p -m 700 "$state" "$state/home"
+env -i HOME="$state/home" PATH="$PATH" TERM="${TERM:-xterm-256color}" omp login anthropic
+```
+
+For a provider credential supplied by the environment, set
+`ECHOSPOOL_PROVIDER_ENV` to the variable name already available in the new
+receiver pane. `ECHOSPOOL_MODEL` selects the provider/model.
+`ECHOSPOOL_CONTEXT_FILE` names a workspace-relative synthetic file supplied
+explicitly to the tool-free recipient.
+
+Run `herdr-echospool --help` for broker and port overrides. Stop the workspace
+whose ID the launcher prints when finished; leave unrelated workspaces alone.

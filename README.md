@@ -51,7 +51,7 @@ make help        # list targets
 | `.config/herdr/config.toml` | herdr (agent multiplexer) — prefix `C-a` like tmux, system toasts, one alert clip |
 | `.omp/agent/` | omp — model roles, approval mode, MCP, rules; runtime state stays in `~/.omp` |
 | `.gitconfig`, `.psqlrc`, `.tmux.conf`, `Brewfile` | Git / psql / tmux / Homebrew bundle |
-| `docs/` | Guides — [`tmux.md`](docs/tmux.md) (sessions, panes, copy/paste) |
+| `docs/` | [tmux sessions, panes and copy/paste](docs/tmux.md) · [EchoSpool peer discovery and Herdr setup](docs/echospool.md) |
 | `.claude/` | **Portable Claude Code config** — global rules, curated agents, settings |
 | `agents-scaffold/` | Drop-in **agentic project scaffold** for *other* repos |
 

@@ -13,6 +13,7 @@ of landing in a public repo.
 | Find where a dotfile belongs or test a change in this repo | [Repository conventions](../../AGENTS.md) cover placement and installation. [verify-project](../../.agents/skills/verify-project/SKILL.md) lists the checks for each kind of change. |
 | Change a personal workflow shared across repos | [Personal skills](../skills/). OMP also reads `~/.claude/skills`. Selected skills, such as `file-artifacts`, have an additional link in `~/.agents/skills`. |
 | Change a reviewer's instructions or OMP tool access | Edit the brief in this directory for review behavior. Edit the [OMP adapter](../../.omp/agent/agents/README.md) for OMP tools and model selection. |
+| Ask EchoSpool for an independent Go review | The sibling checkout owns the caller skill and launcher. The caller finds a running peer by the capability `go-diff-review`. [EchoSpool guide](../../docs/echospool.md#find-a-peer-by-skill) |
 
 ## Choosing a rule, skill or subagent
 
@@ -106,7 +107,7 @@ more detailed [writing guidance](../skills/writing-modes/SKILL.md).
 | “What should go in the release note?” | What readers can now do or expect. A staging result stays labeled as staging. |
 | “What did we decide in these notes?” | Decisions, evidence and open questions, including any missing information. |
 | “This runbook is too long. Tighten it.” | A shorter procedure that retains the commands, ordering, failure paths and checks. |
-| “Leave a handoff for the next coding agent.” | The task, relevant files, constraints and a way to verify completion. |
+| “Leave a handoff for the next coding agent.” | The task, relevant files, constraints and a way to verify completion. Ask for EchoSpool explicitly to contact a peer. |
 
 “Give me the full technical walkthrough” changes the depth for that answer.
 “Use paragraphs for this chat” carries forward until you say “back to normal.”
