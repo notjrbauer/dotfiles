@@ -18,6 +18,7 @@ brew "awscli"
 brew "bat"
 brew "bun"      # eng-mode scripts and eng-github
 brew "colima"
+brew "delve"
 brew "direnv"
 brew "docker"   # the CLI; colima is the daemon
 brew "eza"
@@ -86,3 +87,6 @@ cask "the-unarchiver"
 # The nightly, not the stable cask: both install WezTerm.app, so listing the
 # one that is not installed makes `brew bundle` abort on the existing app.
 cask "wezterm@nightly"
+
+# OMP starts the adapter independently of the project's Python environment.
+uv "debugpy"
