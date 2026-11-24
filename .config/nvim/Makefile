@@ -149,15 +149,15 @@ test:
 	  if [ -n "$$err" ]; then printf '%s\n' "$$err"; echo "❌ init.lua load wrote to stderr"; exit 1; fi; \
 	  echo "init.lua loaded: ok"
 	@echo "→ running :checkhealth …"
-	@nvim --headless "+silent! checkhealth" "+silent! write! /tmp/nvim_checkhealth.txt" "+qa!" >/dev/null 2>&1 || true
-	@echo "── checkhealth: ERROR / WARNING lines ──"
-	@grep -nE "ERROR|WARNING" /tmp/nvim_checkhealth.txt 2>/dev/null | head -40 || echo "(report not written)"
-	@# A gate that cannot go red is not a gate: a stale lockfile showed nine
-	@# ERRORs here for weeks and this target kept printing the green tick.
-	@# "Graphics protocol" is excluded: headless nvim has no terminal to probe,
-	@# so that line is an artefact of how this target runs, not of the config.
-	@if grep "ERROR" /tmp/nvim_checkhealth.txt 2>/dev/null | grep -qv "Graphics protocol"; then \
-	  echo "❌ checkhealth reported ERROR lines — fix them (see above)."; exit 1; fi
+	@# Nightly sets the checkhealth filetype once the asynchronous checks finish.
+	@set -e; report=$$(mktemp); trap 'rm -f "$$report"' EXIT; \
+	  NVIM_HEALTH_REPORT="$$report" nvim --headless "+checkhealth" \
+	    "+lua if not vim.wait(120000, function() return vim.bo.filetype == 'checkhealth' end) then vim.cmd('cquit 1') end" \
+	    "+lua if vim.fn.writefile(vim.api.nvim_buf_get_lines(0, 0, -1, false), vim.env.NVIM_HEALTH_REPORT) ~= 0 then vim.cmd('cquit 1') end" "+qa!"; \
+	  grep -q '[[:alnum:]]' "$$report" || { echo "❌ Empty checkhealth report"; exit 1; }; \
+	  grep -nE 'ERROR|WARNING' "$$report" | head -40; \
+	  if grep 'ERROR' "$$report" | grep -qv 'Graphics protocol'; then \
+	    echo "❌ checkhealth reported errors"; exit 1; fi
 	@echo "✅ Smoke test complete (WARNINGs are usually optional)."
 
 # Create benchmark directory if it doesn't exist
