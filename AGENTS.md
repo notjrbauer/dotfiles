@@ -28,14 +28,13 @@ it. `install.sh` is idempotent, and moves a pre-existing real file to
 - **Never clobber a user's edits.** The installer's don't-overwrite /
   back-up-first behavior is load-bearing — preserve it in any change to
   `install.sh` or `agents-scaffold/install.sh`.
-- **Symlinks, not copies.** Track it here and link it; don't write into
-  `$HOME` except through `install.sh`'s `link`.
+- **Symlink shared config.** Use `install.sh` for managed home paths.
+  Seed machine-local files there, including Claude's user settings.
 - **Verify by running it.** Dry-run the `link` logic and confirm the symlink
   resolves back into the repo; load nvim changes (`nvim --headless`,
   `:checkhealth`) rather than assuming.
-- **Watch for write-through diffs.** `~/.claude/settings.json` and friends
-  are symlinks into this repo, so runtime "always allow" grants edit tracked
-  files — see "Mind the write-through" in `.claude/README.md`.
+- **Watch for write-through diffs.** OMP's `/settings` writes through
+  `~/.omp/agent/config.yml` into this repo. Claude's user settings stay local.
 
 ## Don't silently revert
 

@@ -181,7 +181,7 @@ about 16 rows each and a fourth is unusable. Width is never the constraint.
 A background agent that finished, or is waiting on a permission prompt, shows up
 in two places without you looking:
 
-- **the bell.** `.claude/settings.json` sets `preferredNotifChannel` to
+- **the bell.** The Claude settings template sets `preferredNotifChannel` to
   `terminal_bell` — Claude Code's desktop notifications cover Ghostty, Kitty and
   iTerm2 and there is no WezTerm channel, so the bell is the path that works
   here. The window goes pink in the list, and WezTerm and Ghostty flash and

@@ -1,4 +1,6 @@
-# settings.json permission tightening — APPLIED (the block below is what `.claude/settings.json` carries)
+# Claude permission rules
+
+The fresh-install defaults live in [the Claude settings template](../.claude/settings.template.json).
 
 Three holes, all pre-existing. Each was reproduced on tmux 3.7c against a
 throwaway socket, never the live server.

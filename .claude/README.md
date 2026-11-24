@@ -1,8 +1,7 @@
 # .claude — portable Claude Code config
 
-This directory bootstraps `~/.claude` on any machine. `install.sh`
-symlinks each portable piece into `~/.claude/`; run it once on a new box,
-`claude login`, and you have your full setup.
+This directory supplies shared instructions, skills and hooks for Claude Code.
+`install.sh` links them into `~/.claude/` and seeds user settings on first install.
 
 ## Why not just symlink all of `~/.claude`?
 
@@ -13,7 +12,7 @@ Code writes as you work, and none of it belongs in git:
 |---|---|
 | `CLAUDE.md` — global defaults | `projects/` — session transcripts (tens of MB) |
 | `agents/` — the curated subagents | `.credentials.json` — OAuth tokens |
-| `settings.json` — model/permissions/plugins | `~/.claude.json` — usage, project history, MCP |
+| `settings.template.json` — portable defaults | `settings.json` — active model, permissions, plugins and integration settings |
 | `skills/` — portable skills (custom slash commands live here too) | `plugins/` — cloned plugin repos (reinstall) |
 | `rules/` — path-scoped reference sheets (Go, Lua, shell…); load only with matching files | `*-cache/`, `file-history/`, `history.jsonl`, `sessions/`, `daemon*`, `jobs/`, `tasks/` |
 | `hooks/` — scripts `settings.json`'s hooks run (tmux guard, pane recorder) |  |
@@ -22,18 +21,16 @@ So `~/.claude` itself stays a real directory; only the portable files are
 symlinks back into this repo. The `.gitignore` here is a belt-and-suspenders
 blocklist so none of that runtime state can slip in even by accident.
 
-**Mind the write-through:** because `~/.claude/settings.json` is a symlink,
-runtime "always allow" grants and `/config` edits land in the tracked repo
-file. `settings.local.json` is **project**-scope only — there's no user-scope
-variant, so it can't catch these. Answer permission prompts at project scope
-when a rule shouldn't be shared, and review `git diff` before committing.
-`.githooks/pre-commit` blocks credentials outright.
+`~/.claude/settings.json` belongs to the machine. On a fresh install it starts
+with the [settings template](settings.template.json). Existing regular files
+and links managed elsewhere are preserved. The installer converts its own
+former settings symlink into a regular file, using the old target's contents
+if present, or the template if the target is gone.
 
 ## What gets linked (see `../install.sh`)
 
 ```
 ~/.claude/CLAUDE.md      -> .claude/CLAUDE.md      # loaded every session
-~/.claude/settings.json  -> .claude/settings.json  # model, permissions, plugins
 ~/.claude/agents/*       -> .claude/agents/*       # per-entry (link_children)
 ~/.claude/skills/*       -> .claude/skills/*       # per-entry (link_children)
 ~/.claude/rules/*        -> .claude/rules/*        # per-entry; each has `paths:` frontmatter
@@ -65,18 +62,13 @@ All of them shell out to small scripts so the JSON stays readable:
 
 ```sh
 git clone <dotfiles> && cd dotfiles
-./install.sh          # symlinks everything, including the .claude pieces
+./install.sh          # link shared files and seed missing user settings
 claude login          # one-time auth (credentials stay local, untracked)
 ```
 
-Plugins are declared in `settings.json` (`enabledPlugins`, plus
-`extraKnownMarketplaces` for non-official sources) but the plugin repos live
-in `~/.claude/plugins/` per machine — on a new box `./install.sh` restores the
-declarations and Claude Code clones the repos on next start.
-
-`extraKnownMarketplaces` names a private repo here deliberately — `--scope
-user` is the only scope that enables a plugin everywhere, and that scope is
-this file. Don't "clean it up"; only the name is exposed.
+Choose the model and plugins in Claude on that machine. Private marketplace
+names and service endpoints belong in the local user settings. To enable
+Claude session reporting in Herdr, run `herdr integration install claude`.
 
 ## Adding more portable config later
 

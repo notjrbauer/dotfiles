@@ -37,12 +37,14 @@ install: ## Symlink dotfiles into place (safe to re-run)
 macos: ## Apply macOS defaults (key repeat, Finder, Dock) — explicit, no sudo
 	@./macos.sh
 
+# Preserve Claude's user settings so install can migrate the old link on relink.
 uninstall: ## Remove only symlinks pointing back into this repo
 	@removed=0; \
 	for root in $(ROOTS); do \
 	  [ -d "$$root" ] || continue; \
 	  for l in "$$root"/.* "$$root"/* "$$root"/*/*; do \
 	    [ -L "$$l" ] || continue; \
+	    [ "$$l" != "$(HOME)/.claude/settings.json" ] || continue; \
 	    case "$$(readlink "$$l")" in \
 	      "$(DOTFILES)"/*) rm -v "$$l"; removed=$$((removed+1));; \
 	    esac; \

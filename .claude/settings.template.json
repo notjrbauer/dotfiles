@@ -1,0 +1,170 @@
+{
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "permissions": {
+    "allow": [
+      "Bash(tmux list-*)",
+      "Bash(tmux ls*)",
+      "Bash(tmux show-*)",
+      "Bash(tmux has-session*)",
+      "Bash(tmux display-message -p*)",
+      "Bash(tmux capture-pane -p*)"
+    ],
+    "deny": [
+      "Bash(tmux a*)",
+      "Bash(tmux kill-ser*)",
+      "Bash(tmux swit*)",
+      "Bash(tmux source*)",
+      "Bash(killall tmux*)",
+      "Bash(pkill*tmux*)",
+      "Bash(tmux -L default*)",
+      "Bash(tmux -S *default*)",
+      "Read(~/.zshenv.local)"
+    ],
+    "ask": [
+      "Bash(git commit*)",
+      "Bash(git push*)",
+      "Bash(tmux send-keys*)",
+      "Bash(tmux send*)",
+      "Bash(tmux kill-session*)",
+      "Bash(tmux kills*)",
+      "Bash(tmux kill-window*)",
+      "Bash(tmux killw*)",
+      "Bash(tmux kill-pane*)",
+      "Bash(tmux killp*)",
+      "Bash(tmux respawn*)",
+      "Bash(tmux rename*)",
+      "Bash(tmux run-shell*)",
+      "Bash(tmux run*)",
+      "Bash(tmux set*)",
+      "Bash(tmux bind*)",
+      "Bash(tmux unbind*)",
+      "Bash(tmux display-popup*)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "s=$(jq -r '.session_id // empty'); [ -n \"$TMUX_PANE\" ] && [ -n \"$s\" ] && tmux set-option -p -t \"$TMUX_PANE\" @claude_session \"$s\" 2>/dev/null; exit 0"
+          },
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/hooks/session-title.sh\""
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/hooks/tmux-guard.sh\""
+          },
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/hooks/destructive-guard.sh\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/hooks/tmux-record-pane.sh\""
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/hooks/lint-on-edit.sh\""
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${XDG_CONFIG_HOME:-$HOME/.config}/tmux/tmux-agent-state\" running"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -e '((.background_tasks // []) + (.session_crons // [])) | length == 0' >/dev/null && \"${XDG_CONFIG_HOME:-$HOME/.config}/tmux/tmux-agent-state\" done; exit 0"
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${XDG_CONFIG_HOME:-$HOME/.config}/tmux/tmux-agent-state\" wait"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${XDG_CONFIG_HOME:-$HOME/.config}/tmux/tmux-agent-state\" clear; [ -n \"$TMUX_PANE\" ] && tmux set-option -p -t \"$TMUX_PANE\" -u @claude_session 2>/dev/null; exit 0"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${XDG_CONFIG_HOME:-$HOME/.config}/tmux/tmux-agent-state\" wait"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "permission_prompt|elicitation_dialog|elicitation_url_dialog",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${XDG_CONFIG_HOME:-$HOME/.config}/tmux/tmux-agent-state\" wait"
+          }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "jq -r '[ (.model.display_name // \"?\"), (.session_name // (.cwd | split(\"/\") | last)), (.workspace.git_worktree // empty), (if .context_window.used_percentage != null then \"ctx \\(.context_window.used_percentage|floor)%\" + (if .exceeds_200k_tokens then \" >200k\" else \"\" end) else empty end), (if .rate_limits.five_hour.used_percentage != null then \"5h \\(.rate_limits.five_hour.used_percentage|floor)%\" else empty end) ] | join(\" | \")'",
+    "refreshInterval": 30
+  },
+  "subagentStatusLine": {
+    "type": "command",
+    "command": "jq -c '.tasks[] | {id, content: \"\\(.name) \\(.model // \"\") \\(.status) ctx \\((((.tokenCount // 0) * 100) / (.contextWindowSize // 200000)) | floor)%\"}'"
+  },
+  "terminalTitleFromRename": false,
+  "preferredNotifChannel": "terminal_bell"
+}

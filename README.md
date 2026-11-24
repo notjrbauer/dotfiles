@@ -1,9 +1,8 @@
 # dotfiles
 
-Personal macOS/Linux dev environment. Everything is **symlinked** into
-`$HOME` / `$XDG_CONFIG_HOME` from this repo — the file in the repo is the
-source of truth; the home-dir path is just a link back to it. One repo
-bootstraps a whole workstation, including the Claude Code setup.
+Personal macOS/Linux dev environment. The installer symlinks shared
+dotfiles into `$HOME` and `$XDG_CONFIG_HOME` and seeds machine-local settings
+on first install.
 
 ## Install
 
@@ -58,10 +57,9 @@ make help        # list targets
 
 ## Claude Code setup
 
-`.claude/` is version-controlled here and symlinked into `~/.claude` by
-`install.sh` — but only the **portable config**, never the runtime state
-(transcripts, caches, credentials, plugins stay local). See
-[`.claude/README.md`](.claude/README.md) for the portable-vs-local split.
+`install.sh` links shared instructions, agents, skills, rules and hooks into
+`~/.claude/`. User settings, transcripts, caches, credentials and installed
+plugins live on each machine. See the [Claude setup guide](.claude/README.md).
 
 - **[`.claude/CLAUDE.md`](.claude/CLAUDE.md)** — global defaults loaded into
   every session (ethos, commit rules, stop-and-ask thresholds).
@@ -69,14 +67,12 @@ make help        # list targets
   "rockstar" specialists (Go, Rust, Neovim, Lua, shell, containers,
   distributed systems, frontend, design, AI/Claude, …), each usable to
   *ask* current-idiom questions or *delegate* real work.
-- **[`.claude/settings.json`](.claude/settings.json)** — model, permissions,
-  enabled plugins.
+- **[Claude settings template](.claude/settings.template.json)** — portable
+  permission rules, hooks and terminal preferences for a fresh install.
 
-Fresh machine: `make bootstrap` (installs the `claude-code` cask too), then
-`claude login` (auth stays local). Note: runtime "always allow" grants and
-`/config` edits write **through the symlink** into the tracked
-`settings.json` — review diffs before committing; keep machine-local rules in
-`settings.local.json` (gitignored).
+On a fresh machine, run `make bootstrap`, then `claude login`. Configure
+models, plugins and integrations on that machine. Claude saves user settings
+in `~/.claude/settings.json`. Subsequent installs preserve that file.
 
 ## agents-scaffold
 

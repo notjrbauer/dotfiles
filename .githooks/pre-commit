@@ -2,7 +2,7 @@
 # Pre-commit: refuse to stage anything that looks like a credential.
 #
 # This repo is public, and several tracked files are symlink targets that tools
-# write to on their own — ~/.claude/settings.json, ~/.config/zsh. So a secret can
+# write to on their own — ~/.omp/agent/config.yml, ~/.config/zsh. So a secret can
 # land in the working tree without anyone typing it here. Secrets belong in
 # ~/.zshenv.local or ~/.gitconfig.local, both untracked and outside the repo.
 set -e

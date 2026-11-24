@@ -1,11 +1,12 @@
 # This directory tracks ONLY portable Claude Code config (CLAUDE.md,
-# agents/, settings.json, and future commands/output-styles). Everything
+# agents/, settings.template.json, and future commands/output-styles). Everything
 # Claude Code writes into ~/.claude at runtime is machine-local, private,
 # or secret and must never be committed — even if it lands here via a
 # stray copy. Belt-and-suspenders blocklist:
 
 # Secrets / credentials / per-machine
 .credentials.json
+/settings.json
 settings.local.json
 .claude.json*
 

@@ -188,8 +188,30 @@ fi
 # agents/ and skills/ are linked per entry, not as whole directories, so that
 # anything installed into them later stays on this machine instead of landing
 # in a public repo (see link_children).
+seed_claude_settings() (
+  local dest="$HOME/.claude/settings.json" legacy="$DOTFILES/.claude/settings.json"
+  local src="$DOTFILES/.claude/settings.template.json" tmp
+  if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$legacy" ]; then
+    # Preserve the contents if the previous installer target is still readable.
+    [ ! -e "$dest" ] || src="$dest"
+  elif [ -e "$dest" ] || [ -L "$dest" ]; then
+    return 0
+  fi
+
+  # Stage a private, complete file before replacing our link or seeding a fresh install.
+  tmp=$(mktemp "$HOME/.claude/.settings.XXXXXX")
+  trap 'rm -f "$tmp"' EXIT
+  cat "$src" > "$tmp"
+  if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$legacy" ]; then
+    mv -f "$tmp" "$dest"
+  else
+    mv -n "$tmp" "$dest"
+  fi
+  [ -e "$tmp" ] || echo "seeded     $dest"
+)
+
 link "$DOTFILES/.claude/CLAUDE.md"      "$HOME/.claude/CLAUDE.md"
-link "$DOTFILES/.claude/settings.json"  "$HOME/.claude/settings.json"
+seed_claude_settings
 link_children "$DOTFILES/.claude/agents" "$HOME/.claude/agents"
 link_children "$DOTFILES/.claude/skills" "$HOME/.claude/skills"
 link_children "$DOTFILES/.claude/rules"  "$HOME/.claude/rules"    # path-scoped, load with matching files
