@@ -1,20 +1,19 @@
 ---
 name: review-billing-change
 description: >-
-  Run the 12-question billing change review checklist against a diff.
-  Use when reviewing any diff that touches metering, rating,
-  invoicing, ledgers, proration, or billing tables — or when the user
-  types /review-billing-change. Applies to any usage-based billing
-  system.
+  Run a focused domain checklist on a local billing diff, or when explicitly
+  asked for /review-billing-change. Applies across usage-based billing systems.
+  For a PR, use the project's PR review workflow and this checklist only as
+  a relevant domain pass; this skill does not fetch or freeze PR revisions.
 ---
 
 # Billing change review
 
-Run every question below against the diff. Each answer needs
-file:line evidence from the code as it is after the diff — "the queue
-mostly doesn't duplicate" and "it should be fine" are wrong answers.
-If you can't point to the line that makes an answer true, the answer
-is "unproven," and that's a finding.
+Select the questions relevant to the diff and mark the others N/A. Support claims
+with file:line evidence from the reviewed revision. Missing proof is an unverified
+concern or a question, not a defect by itself. For a requested billing PR review,
+use `review-billing-pr` when installed; it owns frozen revisions, independent
+reviewers, severity and delivery. Reuse evidence already loaded there.
 
 ## The 12 questions
 
@@ -22,11 +21,12 @@ is "unproven," and that's a finding.
    idempotency key that makes the second arrival a no-op.
 2. **Arrives 3 days late? After the metering window closed? After the
    invoice finalized?** Three separate answers (re-aggregate /
-   next-period adjustment / credit memo or alert), and the code must
-   show all three paths.
+   next-period adjustment / credit memo or alert). Check the paths relevant to
+   the changed component and its stated contract.
 3. **Any float on the money path, even transiently?** Check
    intermediate math, JSON (de)serialization, DB column types,
-   language defaults. One float hop poisons the pipeline.
+   language defaults. Establish whether representation or rounding can change
+   the contractual amount; a type name alone is not a demonstrated defect.
 4. **Where does rounding happen, and did this diff move it?**
    Sum-of-rounded ≠ round-of-sum. A diff that changes aggregation
    order changed the invoice, even if no rate changed.
@@ -56,12 +56,12 @@ is "unproven," and that's a finding.
 
 ## Report format
 
-Separate findings into three buckets, each item with file:line:
+Separate defects from concerns and questions, each with file:line where available:
 
 - **Confirmed defect** — you can state the failing input and the
-  wrong output it produces.
-- **Plausible risk** — a path you can't prove safe from the diff and
-  the code it touches.
+  wrong output it produces. Label whether source tracing or execution establishes it.
+- **Unverified concern** — a concrete unresolved path and the evidence needed
+  to resolve it; do not count it as a confirmed defect.
 - **Open policy question** — the code picks a side (rounding
   direction, grace window, who eats the ambiguous cent) without a
   documented decision behind it.
