@@ -48,6 +48,12 @@ defaults write NSGlobalDomain InitialKeyRepeat -int 15
 # Tab reaches every control in dialogs, not just text fields.
 defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
 
+# A tap of Fn/Globe does nothing. Keep Fn available as a modifier.
+defaults write com.apple.HIToolbox AppleFnUsageType -int 0
+# Disable the system Character Viewer shortcut (Control-Command-Space).
+defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 50 \
+  '<dict><key>enabled</key><false/></dict>'
+
 # Scroll direction: content follows the fingers = OFF, i.e. the pre-Lion
 # "traditional" direction .osx set. Already the case on this machine; here so a
 # fresh one matches instead of defaulting to natural.
