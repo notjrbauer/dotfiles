@@ -1,6 +1,6 @@
 ---
 name: verify-project
-description: Run the relevant repository checks and report evidence and missing prerequisites.
+description: Use when testing a dotfiles change or checking commit readiness. Choose checks for the changed installer, shell, editor, or agent configuration.
 ---
 
 # Verify project

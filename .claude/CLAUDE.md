@@ -44,6 +44,13 @@ Approval for one action is **not** standing approval for the next. Re-ask.
 
 ## Working style
 
+- Lead with the answer. Use plain English and short paragraphs or steps in
+  replies and reader-facing documents. Keep caveats beside the claim.
+  For progress updates, say what changed and what's next. Match the reader's
+  requested depth and format.
+- Use `writing-modes` for audience-specific drafts, source summaries, shortening
+  procedures and written agent handoffs. Answer simple questions directly.
+  Polish substantial drafts with `unslop`. Start with it for a prose cleanup.
 - **Show your work, briefly.** Recommend, don't survey.
 - **Act when you have enough to act.** Take the sensible default and say which
   one; save questions for choices that change the outcome.

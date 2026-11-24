@@ -63,10 +63,9 @@ plugins live on each machine. See the [Claude setup guide](.claude/README.md).
 
 - **[`.claude/CLAUDE.md`](.claude/CLAUDE.md)** — global defaults loaded into
   every session (ethos, commit rules, stop-and-ask thresholds).
-- **[`.claude/agents/`](.claude/agents/README.md)** — a curated set of
-  "rockstar" specialists (Go, Rust, Neovim, Lua, shell, containers,
-  distributed systems, frontend, design, AI/Claude, …), each usable to
-  *ask* current-idiom questions or *delegate* real work.
+- Three [subagents](.claude/agents/README.md) investigate unfamiliar code,
+  review changes for security issues, and review language idioms. Claude
+  loads [language and tool rules](.claude/rules/) when files match their paths.
 - **[Claude settings template](.claude/settings.template.json)** — portable
   permission rules, hooks and terminal preferences for a fresh install.
 

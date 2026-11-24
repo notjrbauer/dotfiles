@@ -25,6 +25,10 @@ it. `install.sh` is idempotent, and moves a pre-existing real file to
   managed dotfile → a `link` line in `install.sh`; new nvim config → match
   `.config/nvim`'s single-`init.lua` structure (native `vim.pack`; lazy.nvim
   is gone). Read the neighbor first.
+- Read the matching [path rule](.claude/rules/) when editing. Keep company
+  material out of this public repo. Before committing or handing off a change,
+  use [verify-project](.agents/skills/verify-project/SKILL.md) for checks
+  specific to the files you touched.
 - **Never clobber a user's edits.** The installer's don't-overwrite /
   back-up-first behavior is load-bearing — preserve it in any change to
   `install.sh` or `agents-scaffold/install.sh`.
@@ -56,12 +60,10 @@ documented in the Brewfile itself, and the neovim nightly-vs-brew split in
 
 ## The specialists
 
-Three subagents for jobs that need isolation (`code-archaeologist`,
-`code-reviewer`, `idiomatic-code-reviewer`), six path-scoped rules in
-`.claude/rules/` that load with a matching file (Go, Lua/Neovim, frontend,
-shell, Docker, docs), and two reference skills (`backend-design`, `/perf`).
-Roster, rationale, and how to add one: `.claude/agents/README.md`. Claude
-Code questions go to the built-in `claude-code-guide` agent.
+Use the [agent and skill roster](.claude/agents/README.md) to find a reviewer,
+a path-scoped rule or the source of a shared skill. The roster also covers
+repo-local skills and OMP adapters. Claude Code questions go to the built-in
+`claude-code-guide` agent.
 
 Keep this file to what nearly every session here needs; point at the
 authoritative file instead of restating it. Commits: `.claude/CLAUDE.md`

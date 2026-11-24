@@ -72,8 +72,8 @@ Claude session reporting in Herdr, run `herdr integration install claude`.
 
 ## Adding more portable config later
 
-Drop it in this directory, add a `link` line in `../install.sh`, and (if
-it's a new top-level name) it's already covered — the `.gitignore` blocks
-runtime state, not config. A custom slash command is a skill (`skills/<name>/SKILL.md`);
-`commands/` was merged into skills.
-See `agents/README.md` for the subagent roster.
+Add a personal agent, rule, skill or hook to its existing directory and run
+`./install.sh` from the repo root. The installer links each entry automatically.
+A new top-level managed file needs its own link in the installer. For a custom
+slash command, use `skills/<name>/SKILL.md`. The [agent and skill guide](agents/README.md)
+explains how to choose between a personal skill and a project-scoped one.

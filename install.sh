@@ -142,14 +142,35 @@ link_omp_skill_sources() {
   done
 }
 
+link_shared_livekit_skills() {
+  local source="$HOME/.omp/skill-sources/livekit" shared="$HOME/.agents/skills" entry skill
+  [ ! -L "$shared" ] || return 0
+  for entry in "$shared"/*; do
+    [ -L "$entry" ] || continue
+    if [ "$(readlink "$entry")" = "$source/${entry##*/}" ] && [ ! -f "$entry/SKILL.md" ]; then
+      rm "$entry"
+    fi
+  done
+  for skill in "$source"/*/SKILL.md; do
+    [ -f "$skill" ] || continue
+    skill="${skill%/SKILL.md}"
+    entry="$shared/${skill##*/}"
+    # An independent install or another manager's link may contain local edits.
+    if [ -e "$entry" ] || [ -L "$entry" ]; then continue; fi
+    link "$skill" "$entry"
+  done
+}
+
 link_ai_workflow() {
   local skills_root
   link_billing_knowledge
   link_omp_skill_sources
+  link_shared_livekit_skills
   link_children "$DOTFILES/.omp/agent/agents" "$HOME/.omp/agent/agents"
   for skills_root in "$HOME/.claude/skills" "$HOME/.agents/skills"; do
     [ ! -L "$skills_root" ] || continue
     link "$DOTFILES/.claude/skills/file-artifacts" "$skills_root/file-artifacts"
+    link "$DOTFILES/.claude/skills/writing-modes" "$skills_root/writing-modes"
   done
 }
 

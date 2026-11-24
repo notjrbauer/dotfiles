@@ -6,7 +6,15 @@ entry at a time** (`link_children` in `install.sh`) — `agents/*`, `rules/*`,
 `skills/*` — so anything installed there later stays on this machine instead
 of landing in a public repo.
 
-## Why three shapes
+## Where to edit
+
+| When you need to… | Source |
+|---|---|
+| Find where a dotfile belongs or test a change in this repo | [Repository conventions](../../AGENTS.md) cover placement and installation. [verify-project](../../.agents/skills/verify-project/SKILL.md) lists the checks for each kind of change. |
+| Change a personal workflow shared across repos | [Personal skills](../skills/). OMP also reads `~/.claude/skills`. Selected skills, such as `file-artifacts`, have an additional link in `~/.agents/skills`. |
+| Change a reviewer's instructions or OMP tool access | Edit the brief in this directory for review behavior. Edit the [OMP adapter](../../.omp/agent/agents/README.md) for OMP tools and model selection. |
+
+## Choosing a rule, skill or subagent
 
 A **subagent** buys *isolation*: a separate context that does a bounded job
 and hands back a result. That's worth paying for when the job must be
@@ -49,7 +57,7 @@ the procedures here and supply OMP model roles and tool names.
 | `frontend.md` | `**/*.{ts,tsx,js,jsx,svelte,vue}` |
 | `shell.md` | `**/*.sh`, `**/*.bash`, `**/*.zsh`, `**/.zsh*`, `**/bin/**` |
 | `docker.md` | `**/Dockerfile*`, `**/*.dockerfile`, `**/docker-compose*.y*ml`, `**/compose.y*ml` |
-| `docs.md` | `**/*.md`, `docs/**` |
+| `docs.md` | `docs/**`, `**/README.md`, `**/runbooks/**`, `**/adr/**` |
 
 A rule **without** `paths:` is loaded at launch, every session — that's the
 cost being removed, so every file here has one. Rules carry idioms,
@@ -69,9 +77,43 @@ each rule says to verify version-specific claims at the source instead.
   the installed `review-billing-pr` workflow for revision capture and delivery.
 - `file-artifacts` — local source, portable data and a handoff across clients;
   hosted publication is optional. Also linked into `~/.agents/skills`.
+- [writing-modes](../skills/writing-modes/SKILL.md) — ADHD-friendly replies,
+  product explanations, source summaries and agent handoffs. One entry serves
+  Claude, Codex and OMP. Eng and pstack supply prose cleanup.
 
 The private billing skills live in a separate checkout. Run
 `./install.sh --ai-workflow` to link the available skills and OMP reviewers.
+
+The LiveKit SDK skills come from the installed Claude plugin. OMP reads its
+skill directory, and Codex follows per-skill links in `~/.agents/skills/`
+to that same version. The Codex and Claude catalogs show names such as
+`livekit:building-livekit-agents`. OMP shows `building-livekit-agents`.
+Run `./install.sh --ai-workflow` after a plugin install,
+upgrade or removal to refresh those links. The installer preserves independent
+skill directories and links managed by other tools.
+
+## Writing in Claude, Codex and OMP
+
+Everyday replies lead with the answer and keep related details together. Plain
+English also applies to reader-facing documents. Claude and interactive OMP
+read the [shared defaults](../CLAUDE.md). Codex reads the writing preferences
+in your machine-local `~/.codex/AGENTS.md`. The audience or task selects the
+more detailed [writing guidance](../skills/writing-modes/SKILL.md).
+
+| Example request | What you get |
+|---|---|
+| “Where do we stand?” | What changed, what is still open, and who owns the next action if there is one. |
+| “What should go in the release note?” | What readers can now do or expect. A staging result stays labeled as staging. |
+| “What did we decide in these notes?” | Decisions, evidence and open questions, including any missing information. |
+| “This runbook is too long. Tighten it.” | A shorter procedure that retains the commands, ordering, failure paths and checks. |
+| “Leave a handoff for the next coding agent.” | The task, relevant files, constraints and a way to verify completion. |
+
+“Give me the full technical walkthrough” changes the depth for that answer.
+“Use paragraphs for this chat” carries forward until you say “back to normal.”
+“Unslop this PR description” selects the existing prose editor directly.
+For a product rewrite or handoff, select the audience first and polish the
+draft afterward. Eng-mode supplies `unslop` in OMP. Pstack supplies it in
+Claude and Codex, along with `deslop` for cleaning up a code diff.
 
 ## What's deliberately absent
 
@@ -95,7 +137,17 @@ The private billing skills live in a separate checkout. Run
   routing sentence (when to use it, ≤ ~220 chars, "use proactively" if it
   should fire unasked); scope `tools:`/`disallowedTools:` to the job; `name:`
   must be unique — a duplicate silently shadows another agent.
-- **A skill**: `skills/<name>/SKILL.md`; decide up front whether the model or
-  the user invokes it and set the frontmatter accordingly.
+- **A skill**: give `description` the request that should trigger it. Put the
+  expected result and any permission boundary near the top. When a step needs
+  another procedure, link its owning file and say when to read it. For a
+  dependency installed outside this repo, name the skill and its discovery
+  location. Try a matching request and a nearby request that should go elsewhere.
 
-Then re-run `./install.sh` so the new entry is linked into `~/.claude/`.
+For personal entries under `.claude/`, run `./install.sh` to refresh the
+per-entry links. For a personal skill that Codex should also discover in
+other checkouts, add its `~/.agents/skills` link in `link_ai_workflow`.
+
+Keep a repository's own procedures in its `.agents/skills/` directory.
+Codex and OMP discover them when launched in that checkout. Eng-mode checks
+for `project-standards` and `verify-project` there or in `.omp/skills/`
+before starting a code change.
