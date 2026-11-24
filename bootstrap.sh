@@ -89,7 +89,7 @@ fi
 # --- 5. Node LTS via fnm ---------------------------------------------------
 # fnm alone ships no node; install one or node/npm stay command-not-found.
 if command -v fnm >/dev/null 2>&1; then
-  if [[ -z "$(fnm ls 2>/dev/null | grep -v 'system$')" ]]; then
+  if ! fnm ls 2>/dev/null | grep -Ev 'system$|^$' >/dev/null; then
     echo "==> fnm: installing Node LTS…"
     fnm install --lts
     fnm default lts-latest
@@ -122,8 +122,6 @@ comp="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions"
 mkdir -p "$comp"
 command -v rustup >/dev/null 2>&1 && rustup completions zsh cargo > "$comp/_cargo"
 command -v uv     >/dev/null 2>&1 && uv generate-shell-completion zsh > "$comp/_uv"
-command -v omp   >/dev/null 2>&1 && omp completions zsh > "$comp/_omp"
-command -v herdr >/dev/null 2>&1 && herdr completion zsh > "$comp/_herdr"
 if command -v go >/dev/null 2>&1 && [[ ! -f "$comp/_golang" ]]; then
   curl -fsSL https://raw.githubusercontent.com/zsh-users/zsh-completions/master/src/_golang -o "$comp/_golang" \
     || echo "warn: could not fetch _golang completion"
@@ -148,7 +146,7 @@ if [[ -x "$BREW_ZSH" ]]; then
   fi
   current_shell="$(dscl . -read "/Users/$USER" UserShell 2>/dev/null | awk '{print $2}')"
   if [[ "$current_shell" != "$BREW_ZSH" ]] && grep -qxF "$BREW_ZSH" /etc/shells; then
-    echo "==> setting login shell to $BREW_ZSH…"
+    echo "==> setting login shell to ${BREW_ZSH}…"
     chsh -s "$BREW_ZSH" || echo "warn: chsh failed — run it by hand"
   fi
 fi
@@ -166,6 +164,7 @@ fi
 # Both ship their own installer and land in ~/.local/bin (already on PATH via
 # .zprofile). Upgrades are `herdr update` / `omp update`, not brew.
 #   https://herdr.dev/tui/docs/install/   https://omp.sh/docs/quickstart
+export PATH="$HOME/.local/bin:$PATH"
 if ! command -v herdr >/dev/null 2>&1; then
   echo "==> installing herdr…"
   curl -fsSL https://herdr.dev/install.sh | sh \
@@ -183,6 +182,18 @@ if command -v herdr >/dev/null 2>&1 && command -v omp >/dev/null 2>&1; then
     && echo "==> herdr: omp integration installed" \
     || echo "warn: herdr integration install omp failed — rerun after a new shell"
 fi
+for cli in omp herdr; do
+  command -v "$cli" >/dev/null || continue
+  completion=completion
+  [[ "$cli" != omp ]] || completion=completions
+  completion_tmp=$(mktemp "$comp/_$cli.XXXXXX")
+  if "$cli" "$completion" zsh > "$completion_tmp" && [[ -s "$completion_tmp" ]]; then
+    mv "$completion_tmp" "$comp/_$cli"
+  else
+    rm -f "$completion_tmp"
+    echo "warn: could not generate $cli completions"
+  fi
+done
 
 # --- 10. eng-mode (omp plugin) ---------------------------------------------
 # Eng Mode is used from a local clone, not the upstream package: the clone
@@ -193,20 +204,24 @@ ENG_MODE_REPO="${ENG_MODE_REPO:-git@github.com:notjrbauer/eng-mode.git}"
 ENG_MODE_BRANCH="${ENG_MODE_BRANCH:-local/main}"   # fork's main mirrors upstream; the local commits live here
 ENG_MODE_DIR="$HOME/eng-mode"
 if [[ ! -d "$ENG_MODE_DIR/.git" ]]; then
-  echo "==> cloning eng-mode ($ENG_MODE_BRANCH) into $ENG_MODE_DIR…"
+  echo "==> cloning eng-mode ($ENG_MODE_BRANCH) into ${ENG_MODE_DIR}…"
   git clone --branch "$ENG_MODE_BRANCH" "$ENG_MODE_REPO" "$ENG_MODE_DIR" \
     || echo "warn: eng-mode clone failed — set ENG_MODE_REPO to a fork you can read"
 fi
 if [[ -d "$ENG_MODE_DIR/.git" ]] && command -v omp >/dev/null 2>&1; then
-  if command -v bun >/dev/null 2>&1; then
-    (cd "$ENG_MODE_DIR" && bun install --frozen-lockfile >/dev/null) \
-      || echo "warn: bun install in $ENG_MODE_DIR failed"
+  if ! command -v bun >/dev/null 2>&1; then
+    echo "warn: eng-mode needs Bun (brew install bun)"
+  elif (cd "$ENG_MODE_DIR" && bun install --frozen-lockfile >/dev/null); then
+    if plugin_path=$(omp plugin list --json | jq -r '.npm[] | select(.name == "@eng/eng-mode") | .path'); then
+      if [[ ! "$plugin_path" -ef "$ENG_MODE_DIR" ]]; then
+        omp plugin link "$ENG_MODE_DIR" || echo "warn: could not link eng-mode from $ENG_MODE_DIR"
+      fi
+    else
+      echo "warn: could not inspect the OMP plugin registry"
+    fi
   else
-    echo "warn: bun not found — eng-mode's scripts and eng-github need it (brew \"oven-sh/bun/bun\")"
+    echo "warn: bun install in $ENG_MODE_DIR failed"
   fi
-  omp plugin list 2>/dev/null | grep -q 'eng-mode' \
-    || omp plugin link "$ENG_MODE_DIR" \
-    || echo "warn: omp plugin link failed — run: omp plugin link $ENG_MODE_DIR"
 fi
 
 echo ""

@@ -49,6 +49,10 @@ path=(
 [[ -n "$HOMEBREW_PREFIX" && -d "$HOMEBREW_PREFIX/opt/rustup/bin" ]] \
   && path+=("$HOMEBREW_PREFIX/opt/rustup/bin")
 
+# Make optional Google Cloud SDK components (kubectl, GKE auth) available.
+[[ -n "$HOMEBREW_PREFIX" && -d "$HOMEBREW_PREFIX/share/google-cloud-sdk/bin" ]] \
+  && path+=("$HOMEBREW_PREFIX/share/google-cloud-sdk/bin")
+
 # python.org framework scripts (pip, pip3, debugpy entry points). /usr/local/bin
 # already symlinks python3 from here, so this only adds the scripts pip warns
 # about. APPENDED so it never shadows brew or the python3 symlink.

@@ -96,9 +96,8 @@ zstyle ':completion:*' menu select
 # default colours rather than none at all.
 zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS:-}
 
-# gcloud completion. Only the completion half: the gcloud-cli cask already
-# links gcloud/gsutil/bq into $HOMEBREW_PREFIX/bin, so the SDK's path.zsh.inc
-# has nothing to add. Must load AFTER compinit — the script runs its own
+# gcloud completion. The SDK's bin directory is on PATH from .zprofile.
+# Load AFTER compinit — the script runs its own
 # compinit when compdef is missing, which would bypass the cached branch above
 # (and is why this can't live in .zshenv.local, sourced from .zshenv earlier).
 # Not deferred: it measures under a millisecond warm, and deferring it means

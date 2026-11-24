@@ -16,12 +16,12 @@ tap "livekit/nebula", "https://github.com/livekit/nebula.git", trusted: { formul
 tap "nats-io/nats-tools", trusted: { formula: "nats" }
 brew "awscli"
 brew "bat"
+brew "bun"      # eng-mode scripts and eng-github
 brew "colima"
 brew "direnv"
 brew "docker"   # the CLI; colima is the daemon
 brew "eza"
 brew "fd"
-brew "flyctl"
 brew "fnm"
 brew "fzf"
 brew "gawk"
@@ -35,7 +35,6 @@ brew "grep"
 brew "helmfile"
 brew "jq"
 brew "k9s"
-brew "kubernetes-cli"
 brew "kustomize"
 brew "lua-language-server"
 brew "luarocks"
@@ -44,15 +43,12 @@ brew "ripgrep"
 # rustup only — it conflicts with the `rust` formula, and the toolchain it
 # manages lives in ~/.cargo (cargo/rustc resolve there; see .zprofile).
 brew "rustup"
-brew "saml2aws"
 brew "starship"
 brew "stylua"
-# HEAD on purpose (reports "next-3.9"): it is ahead of the 3.8 bottle, and
-# .tmux.conf already tracks post-3.8 changes (popup-style gone, popups as
-# floating panes). `brew upgrade` never touches a HEAD install; refresh with
-# `brew reinstall tmux` and then restart the server — every client, including
-# the Claude hooks, fails with a protocol-version mismatch until the old
-# server is gone.
+# .tmux.conf uses floating panes from the development branch.
+# Update with `brew upgrade --fetch-HEAD tmux`. The running server keeps its
+# build until its last session exits. If the protocol changes, finish active
+# sessions before upgrading so the new client can connect to the next server.
 brew "tmux", args: ["HEAD"]
 # The CLI, not the library: Homebrew split `tree-sitter` into a lib-only formula
 # and a separate `tree-sitter-cli`. nvim-treesitter (main) shells out to the CLI
@@ -80,15 +76,12 @@ cask "font-fira-code"
 cask "font-hack-nerd-font"
 cask "font-ioskeley-mono"
 cask "font-jetbrains-mono"
-# Links gcloud/gsutil/bq into the brew prefix, so the SDK's own path.zsh.inc is
-# redundant. $ZDOTDIR/.zshrc sources its completion.zsh.inc from here.
+# For GKE, add the SDK components on demand with
+# gcloud components install kubectl gke-gcloud-auth-plugin.
 cask "gcloud-cli"
 cask "ghostty"
 cask "hammerspoon"
-cask "obs"
-cask "path-finder"
 cask "qlmarkdown"
-cask "tableplus"
 cask "the-unarchiver"
 # The nightly, not the stable cask: both install WezTerm.app, so listing the
 # one that is not installed makes `brew bundle` abort on the existing app.
