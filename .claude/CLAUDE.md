@@ -54,14 +54,18 @@ Approval for one action is **not** standing approval for the next. Re-ask.
 - **Temp files go to a scratch dir**, never the repo. Agent logs and command
   output go under `~/.cache/agent-logs/` — `prefix g` pages them in a popup.
 
-## tmux
+## Terminal workflows
 
-This machine lives in tmux, and **creating sessions, windows, and splits is
-expected**: anything long-running, worth watching, or longer than a screen
-belongs in one rather than in the transcript. Something that just runs and
-exits with short output goes in `run_in_background`, not tmux.
+Use the current terminal environment. When `HERDR_ENV=1`, use Herdr for
+terminal layout and the client's background tools for ordinary commands;
+do not start tmux unless the user explicitly asks. Load the `herdr` skill
+when the user asks to inspect or control Herdr.
 
-Invocations, read-back, and cleanup: the `tmux-panes` skill. Bindings:
+Outside Herdr, use tmux when `TMUX` is set or the user explicitly asks for
+tmux. Long-running or scrollable output can go in its own session, window,
+or split. Otherwise use the client's foreground or background tools.
+
+Tmux invocations, read-back, and cleanup: the `tmux-panes` skill. Bindings:
 `docs/tmux.md` in the dotfiles repo. A `PreToolUse` hook denies the three
 traps — a create without `-d`, a `capture-pane` without `-p`, `send-keys`
 into a pane you didn't create — so a denial there is the rule, not a fluke.

@@ -1,9 +1,14 @@
 ---
 name: tmux-panes
-description: Run a command in a tmux session, window, split, or popup and read its output back. Use whenever a command's output is long enough to be worth scrolling — a test suite, build, lint, plan, migration, or benchmark — as well as for a dev server, watcher, tunnel, log tail, or interactive TUI that must outlive a single tool call, when the user asks to see something running live, or when driving a TUI with send-keys. Covers the exact invocations, the -d flag, capture-pane read-back, popups, and the rules for not disturbing panes you did not create.
+description: Run and inspect commands in tmux sessions, windows, splits, and popups. Use when the user explicitly requests tmux, or when TMUX is set and HERDR_ENV is not 1. In Herdr, use Herdr or the client's background tools unless the user explicitly requests tmux.
 ---
 
 # Running things in tmux
+
+Check `HERDR_ENV` and `TMUX` before using this workflow. Inside Herdr
+(`HERDR_ENV=1`), use Herdr or the client's background tools unless the user
+explicitly requested tmux. Outside Herdr, use this skill when already in tmux
+or when the user asks for it; long output alone is not a reason to start tmux.
 
 | The thing… | Goes in |
 | --- | --- |
@@ -14,12 +19,11 @@ description: Run a command in a tmux session, window, split, or popup and read i
 | is a whole parallel workstream | its own session; then tell them the name |
 | is a log they want to page through *now* | a backgrounded `display-popup` over the log file |
 
-`$TMUX` and `$TMUX_PANE` **are** populated inside Bash calls — measured:
-`TMUX=/private/tmp/tmux-501/default,<pid>,0`, `TMUX_PANE=%1`. What matters is
-what they point at: the user's live attached server, and a pane you did not
-create. So never target `-t "$TMUX_PANE"` — not because it expands to `-t ""`,
-but because it expands to *their* pane. Omit `-t` to mean "the active pane" on
-purpose, or resolve an id first:
+When running inside tmux, `$TMUX` and `$TMUX_PANE` identify the inherited
+server and pane. They may be unset in other clients; check them instead of
+assuming this tool call runs in tmux. The inherited pane belongs to the user,
+so never send input to `-t "$TMUX_PANE"`. Omit `-t` to mean "the active pane"
+on purpose, or resolve an id first:
 
 ```sh
 tmux list-panes -a -F '#{pane_id} #{session_name}:#{window_index}.#{pane_index} #{pane_current_command}'
