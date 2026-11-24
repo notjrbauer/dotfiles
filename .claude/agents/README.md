@@ -36,6 +36,10 @@ until typed (https://code.claude.com/docs/en/skills).
 | `code-reviewer` | security review of a diff or PR; reports, never edits | `tools: Read, Grep, Glob, Bash` — no `Agent`, so no write path by spawning |
 | `idiomatic-code-reviewer` | idiom/style pass on Go, shell, TS, Python | `model: sonnet` |
 
+The two reviewers are also exposed to OMP through native definitions in
+[`.omp/agent/agents/`](../../.omp/agent/agents/README.md). Those definitions read
+the procedures here and supply OMP model roles and tool names.
+
 ## Rules (6) — `.claude/rules/`
 
 | rule | loads when a file matches |
@@ -60,7 +64,14 @@ each rule says to verify version-specific claims at the source instead.
   `backend-architect` and `distributed-systems-specialist`.
 - `perf` — `disable-model-invocation: true`; run `/perf`. The
   profile → fix → re-measure discipline and its report format.
-- `fresh-review`, `tmux-panes`, `review-billing-change` — unchanged.
+- `fresh-review`, `tmux-panes` — explicit review and terminal workflows.
+- `review-billing-change` — focused domain checks on a local diff; a PR uses
+  the installed `review-billing-pr` workflow for revision capture and delivery.
+- `file-artifacts` — local source, portable data and a handoff across clients;
+  hosted publication is optional. Also linked into `~/.agents/skills`.
+
+The private billing skills live in a separate checkout. Run
+`./install.sh --ai-workflow` to link the available skills and OMP reviewers.
 
 ## What's deliberately absent
 

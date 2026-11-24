@@ -1,14 +1,16 @@
 task:
   enableLsp: true
+  enableEffort: true
   showResolvedModelBadge: true
   disabledAgents:
     - panel-deepseek
   isolation:
     apply: false
     enabled: true
-  softRequestBudget: 1600
+  softRequestBudget: 200
+  maxConcurrency: 4
   agentModelOverrides:
-    reviewer: "@adversary"
+    reviewer: "@review"
 secrets:
   enabled: true
 checkpoint:
@@ -16,26 +18,27 @@ checkpoint:
 modelRoles:
   default: openai-codex/gpt-6-astra:medium
   slow: openai-codex/gpt-6-astra:high
-  plan: openai-codex/gpt-6-astra:high
+  plan: openai-codex/gpt-6-astra:medium
   advisor: anthropic/claude-opus-5-5:medium
   task: openai-codex/gpt-6.1-sol:medium
   tiny: openai-codex/gpt-6-luna:low
   commit: openai-codex/gpt-6-luna:low
-  code: anthropic/claude-opus-5-5:medium
+  code: openai-codex/gpt-6.1-sol:medium
   judgment: openai-codex/gpt-6-astra:medium
   designer: anthropic/claude-opus-5-5:medium
   adversary: anthropic/claude-opus-5-5:high
-  review: openai-codex/gpt-6-astra:medium
+  review: openai-codex/gpt-6.1-sol:medium
   flash: openai-codex/gpt-6-luna:low
   smol: openai-codex/gpt-6-luna:low
   panel_opus: anthropic/claude-opus-5-5:high
   panel_sol: openai-codex/gpt-6.1-sol:high
   panel_fable: anthropic/claude-fable-5-1:high
+  fast: openai-codex/gpt-6-luna:low
 symbolPreset: nerd
 theme:
   dark: dark-tokyo-night
   light: light-catppuccin
-setupVersion: 2
+setupVersion: 3
 dev:
   autoqaConsent: denied
   autoqa: false
@@ -46,6 +49,8 @@ disabledProviders:
   - ollama
   - llama.cpp
   - lm-studio
+  - claude-plugins
+  - agent-plugins
 hideThinkingBlock: true
 memory:
   backend: mnemopi
@@ -99,17 +104,26 @@ mnemopi:
   injectionTokenLimit: 3000
   scoping: per-project-tagged
 compaction:
+  enabled: true
   methodOrder:
     - handoff
-    - remote
     - shake
     - soft
+  midTurnEnabled: true
+  asyncEnabled: true
+  keepRecentTokens: 20000
   handoffSaveToDisk: true
   thresholdTokens: 120000
-  idleEnabled: true
+  modelThresholds:
+    openai-codex/gpt-6-astra: "f200000"
+  idleEnabled: false
+read:
+  summarize:
+    enabled: true
 branchSummary:
   enabled: true
 lsp:
+  lazy: true
   diagnosticsOnEdit: true
   shared: false
 cycleOrder:
@@ -120,7 +134,24 @@ cycleOrder:
 ttsr:
   repeatMode: after-gap
 advisor:
-  enabled: true
-  reviewInterval: 2
+  enabled: false
+  reviewMode: agent-end
+  reviewInterval: 1
 codexResets:
-  autoRedeem: "no"
+  autoRedeem5h: "no"
+  autoRedeemWeekly: "no"
+skills:
+  manualSkills:
+    - tmux-panes
+  customDirectories:
+    - ~/.omp/skill-sources/lkctl
+    - ~/.omp/skill-sources/livekit
+    - ~/.omp/skill-sources/simple-english
+    - ~/.omp/skill-sources/frontend-design
+    - ~/.omp/skill-sources/claude-md-management
+    - ~/.omp/skill-sources/diagrams
+    - ~/.omp/skill-sources/google-cloud-developer
+    - ~/.omp/skill-sources/bigquery
+    - ~/.claude/skills
+update:
+  auto: false

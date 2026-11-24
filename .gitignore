@@ -43,3 +43,4 @@ bin/
 !.omp/agent/lsp.json
 !.omp/agent/dap.json
 !.omp/agent/rules/
+!.omp/agent/agents/

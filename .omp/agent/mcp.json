@@ -3,7 +3,11 @@
     "linear": {
       "type": "http",
       "url": "https://mcp.linear.app/mcp"
+    },
+    "google-cloud-developer:developer-knowledge": {
+      "type": "http",
+      "url": "https://developerknowledge.googleapis.com/mcp"
     }
   },
-  "disabledServers": ["notion-workspace-plugin:notion", "linear-server"]
+  "disabledServers": ["notion-workspace-plugin:notion", "linear-server", "bigquery-data-analytics:bigquery"]
 }

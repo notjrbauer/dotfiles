@@ -3,12 +3,24 @@
 #
 # Safe to re-run. If a real (non-symlink) file already exists at a destination,
 # it is moved aside to <path>.bak.<timestamp> before the symlink is created.
+# --omp-agents links only the OMP reviewer definitions.
+# --billing-knowledge links only skills from the existing private knowledge source.
+# --ai-workflow links the shared workflow skills and OMP reviewers.
+# --omp-progress links only the read-only Herdr progress monitor.
 set -euo pipefail
 
 # pwd -P (physical path) so link targets match the Makefile's $(realpath) —
 # otherwise uninstall/status miss every link when the repo sits behind a symlink.
 DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+
+backup() {
+  local dest="$1" bak
+  bak="$dest.bak.$(date +%Y%m%d%H%M%S)"
+  while [ -e "$bak" ] || [ -L "$bak" ]; do bak="$bak.1"; done
+  mv "$dest" "$bak"
+  echo "backed up  $dest -> $bak"
+}
 
 link() {
   local src="$1" dest="$2"
@@ -21,12 +33,13 @@ link() {
   # place. A link that points anywhere else — another dotfiles manager, stow, a
   # hand-made one — is the user's, and gets the same back-up as a real file
   # (mv moves the link itself, dangling or not, and never follows it).
-  if [ -L "$dest" ] && case "$(readlink "$dest")" in "$DOTFILES"/*) true ;; *) false ;; esac; then
+  if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$src" ]; then
+    echo "already    $dest -> $src"
+    return
+  elif [ -L "$dest" ] && case "$(readlink "$dest")" in "$DOTFILES"/*) true ;; *) false ;; esac; then
     ln -sfn "$src" "$dest"                       # refresh our own symlink
   elif [ -e "$dest" ] || [ -L "$dest" ]; then
-    local bak="$dest.bak.$(date +%Y%m%d%H%M%S)"
-    mv "$dest" "$bak"
-    echo "backed up  $dest -> $bak"
+    backup "$dest"
     ln -sfn "$src" "$dest"
   else
     ln -sfn "$src" "$dest"
@@ -52,9 +65,11 @@ link_children() {
 
   # Replace a whole-directory symlink left by an older install. Removing the
   # link never touches the repo it points at.
-  if [ -L "$dest" ]; then
+  if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$src" ]; then
     rm "$dest"
     echo "unlinked   $dest (was a whole-directory symlink)"
+  elif [ -L "$dest" ] || { [ -e "$dest" ] && [ ! -d "$dest" ]; }; then
+    backup "$dest"
   fi
   mkdir -p "$dest"
 
@@ -74,6 +89,82 @@ link_children() {
     link "$entry" "$dest/$(basename "$entry")"
   done
 }
+
+link_billing_knowledge() {
+  local knowledge_root="$HOME/dev/billing-knowledge" skills_root name src
+  for skills_root in "$HOME/.claude/skills" "$HOME/.agents/skills"; do
+    if [ -L "$skills_root" ]; then
+      echo "skip: $skills_root is a directory symlink; private links need a local directory" >&2
+      continue
+    fi
+    for name in billing-context review-billing-pr maintain-billing-knowledge stripe-invoice-collection; do
+      if [ "$name" = "billing-context" ]; then
+        src="$knowledge_root"
+      else
+        src="$knowledge_root/skills/$name"
+      fi
+      [ -f "$src/SKILL.md" ] || continue
+      link "$src" "$skills_root/$name"
+    done
+  done
+  # The hosted explorer needs the Codex Sites plugin.
+  src="$knowledge_root/skills/update-billing-explorer"
+  if [ -f "$src/SKILL.md" ] && [ ! -L "$HOME/.codex/skills" ]; then
+    link "$src" "$HOME/.codex/skills/update-billing-explorer"
+  fi
+}
+
+link_omp_skill_sources() {
+  local registry="$HOME/.claude/plugins/installed_plugins.json" plugin path dest
+  [ -f "$registry" ] || return 0
+  if ! command -v jq >/dev/null; then
+    echo "skip: jq is required to resolve installed Claude plugin skill directories" >&2
+    return
+  fi
+  for plugin in lkctl@lkctl livekit@livekit simple-english@simple-english \
+    frontend-design@claude-plugins-official claude-md-management@claude-plugins-official \
+    diagrams@anthropic-plugin-directory google-cloud-developer@google-plugins bigquery@google-plugins; do
+    if ! path=$(jq -er --arg id "$plugin" '
+      .plugins | objects | first(.[$id][]? | select(.scope == "user") | .installPath) // ""
+    ' "$registry"); then
+      echo "warn: could not read the plugin registry at $registry" >&2
+      return
+    fi
+    dest="$HOME/.omp/skill-sources/${plugin%@*}"
+    if [ -n "$path" ] && [ -d "$path/skills" ]; then
+      link "$path/skills" "$dest"
+    elif [ -L "$dest" ]; then
+      # Only prune a previous cache link for this particular plugin.
+      case "$(readlink "$dest")" in
+        "$HOME/.claude/plugins/cache/${plugin#*@}/${plugin%@*}/"*/skills) rm "$dest" ;;
+      esac
+    fi
+  done
+}
+
+link_ai_workflow() {
+  local skills_root
+  link_billing_knowledge
+  link_omp_skill_sources
+  link_children "$DOTFILES/.omp/agent/agents" "$HOME/.omp/agent/agents"
+  for skills_root in "$HOME/.claude/skills" "$HOME/.agents/skills"; do
+    [ ! -L "$skills_root" ] || continue
+    link "$DOTFILES/.claude/skills/file-artifacts" "$skills_root/file-artifacts"
+  done
+}
+
+if [ "$#" -gt 0 ]; then
+  if [ "$#" -eq 1 ]; then
+    case "$1" in
+      --omp-agents) link_children "$DOTFILES/.omp/agent/agents" "$HOME/.omp/agent/agents"; exit 0 ;;
+      --billing-knowledge) link_billing_knowledge; exit 0 ;;
+      --ai-workflow) link_ai_workflow; exit 0 ;;
+      --omp-progress) link "$DOTFILES/.config/herdr/omp-progress.py" "$XDG_CONFIG_HOME/herdr/omp-progress.py"; exit 0 ;;
+    esac
+  fi
+  echo "Usage: $0 [--omp-agents | --billing-knowledge | --ai-workflow | --omp-progress]" >&2
+  exit 2
+fi
 
 # --- Shell (XDG) ---------------------------------------------------------
 # ZDOTDIR lives at ~/.config/zsh; ~/.zshenv is just the bootstrap that sets it.
@@ -146,6 +237,7 @@ seed "$HOME/.tmux.conf.local" '# Machine-local tmux overrides (untracked), sourc
 # Sourced by $ZDOTDIR/.zshenv. Deliberately in $HOME and not ~/.config/zsh —
 # that path is a symlink to this repo, so a secrets file there would sit in a
 # public tree. 600 because it holds tokens.
+# shellcheck disable=SC2016 # The example is written literally into the seed file.
 seed "$HOME/.zshenv.local" '# Machine-local shell env (untracked) — sourced by $ZDOTDIR/.zshenv.
 # Secrets and per-machine vars only. Never commit this file; it is not in the
 # repo, and must not be moved into ~/.config/zsh (that is a symlink to it).
@@ -267,8 +359,8 @@ done
 # --- herdr + omp -----------------------------------------------------------
 # Both directories are mostly runtime state (logs, sockets, session and
 # credential databases), so only the authored config files are linked, one at
-# a time. omp rewrites config.yml itself (/settings, omp config set), so like
-# ~/.claude/settings.json it is a write-through into this repo — review the
+# a time. omp rewrites config.yml itself (/settings, omp config set), so
+# changes write through into this repo — review the
 # diff before committing. The herdr<->omp bridge in ~/.omp/agent/extensions is
 # herdr-managed (herdr integration install omp) and stays local.
 link "$DOTFILES/.config/herdr/config.toml" "$XDG_CONFIG_HOME/herdr/config.toml"
@@ -277,6 +369,7 @@ for f in config.yml mcp.json AGENTS.md lsp.json dap.json; do
   link "$DOTFILES/.omp/agent/$f" "$HOME/.omp/agent/$f"
 done
 link_children "$DOTFILES/.omp/agent/rules" "$HOME/.omp/agent/rules"
+link_ai_workflow
 
 echo ""
 echo "Done. Start a new shell (or run: exec zsh -l) to pick up the changes."
