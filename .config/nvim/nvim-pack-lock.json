@@ -1,5 +1,9 @@
 {
   "plugins": {
+    "atlas.nvim": {
+      "rev": "112cf84cd693585c6f02b7d578b63a28f7aee5ee",
+      "src": "https://github.com/emrearmagan/atlas.nvim"
+    },
     "blink.cmp": {
       "rev": "78336bc89ee5365633bcf754d93df01678b5c08f",
       "src": "https://github.com/saghen/blink.cmp",

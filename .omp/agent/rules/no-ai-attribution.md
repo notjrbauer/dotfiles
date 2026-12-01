@@ -1,14 +1,16 @@
 ---
 description: Commit messages and PR bodies carry no AI attribution
 condition:
-  - 'Co-Authored-By:[^\n]*(Claude|Anthropic|GPT|OpenAI|omp|Codex)'
+  - '(?i)Co-Authored-By:[^\n]*\b(Claude|Anthropic|ChatGPT|GPT|OpenAI|omp|Codex)\b'
   - 'Generated with'
-  - 'Assisted-by:'
+  - '(?i)Assisted-by:'
   - '🤖'
 scope:
   - 'tool:bash'
   - 'tool:write'
+  - 'tool:edit'
 ---
 
-Remove the attribution line. The owner attributes manually. Keep the message to one logical change
-and why it was made.
+When drafting a commit message or PR body, remove the AI attribution. The owner
+attributes manually. Preserve human co-authors and literal examples in source or
+documentation.

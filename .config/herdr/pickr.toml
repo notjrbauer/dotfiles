@@ -1,0 +1,13 @@
+[pickr]
+auto = true
+default = "tuicr"
+
+[[backend]]
+id = "tuicr"
+key = "t"
+name = "Review with tuicr"
+# Pass the clicked URL as data. Drop anchors and queries before parsing the PR.
+run = 'exec tuicr pr "${PICKR_URL%%[?#]*}"'
+where = "pane"
+needs = ["tuicr"]
+platforms = ["github", "gitlab"]

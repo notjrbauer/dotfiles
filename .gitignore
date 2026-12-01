@@ -37,11 +37,7 @@ bin/
 # Nothing else should ever be copied in here, but guard the obvious spill.
 .config/herdr/*
 !.config/herdr/config.toml
-!.config/herdr/omp-progress.py
-!.config/herdr/clean-view/
-.config/herdr/clean-view/*
-!.config/herdr/clean-view/*.ts
-!.config/herdr/clean-view/LICENSE
+!.config/herdr/pickr.toml
 .omp/*
 !.omp/AGENTS.md
 !.omp/agent/
@@ -56,3 +52,4 @@ bin/
 !.omp/agent/extensions/
 .omp/agent/extensions/*
 !.omp/agent/extensions/progress-headings.ts
+!.omp/agent/extensions/atlas-notes.ts

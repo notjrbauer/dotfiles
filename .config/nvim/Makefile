@@ -155,7 +155,7 @@ test:
 	    "+lua if not vim.wait(120000, function() return vim.bo.filetype == 'checkhealth' end) then vim.cmd('cquit 1') end" \
 	    "+lua if vim.fn.writefile(vim.api.nvim_buf_get_lines(0, 0, -1, false), vim.env.NVIM_HEALTH_REPORT) ~= 0 then vim.cmd('cquit 1') end" "+qa!"; \
 	  grep -q '[[:alnum:]]' "$$report" || { echo "❌ Empty checkhealth report"; exit 1; }; \
-	  grep -nE 'ERROR|WARNING' "$$report" | head -40; \
+	  grep -nwE 'ERROR|WARNING' "$$report" | head -40; \
 	  if grep 'ERROR' "$$report" | grep -qv 'Graphics protocol'; then \
 	    echo "❌ checkhealth reported errors"; exit 1; fi
 	@echo "✅ Smoke test complete (WARNINGs are usually optional)."

@@ -556,6 +556,7 @@ vim.pack.add({
   { src = gh("nvim-treesitter/nvim-treesitter"), version = "main" },
 
   -- Git
+  { src = gh("emrearmagan/atlas.nvim") },
   { src = gh("lewis6991/gitsigns.nvim") },
 })
 
@@ -574,7 +575,38 @@ require("catppuccin").setup({
 })
 vim.cmd.colorscheme("catppuccin")
 
-require("mini.icons").setup({ style = "glyph" })
+local mini_icons = require("mini.icons")
+mini_icons.setup({ style = "glyph" })
+mini_icons.mock_nvim_web_devicons()
+
+local atlas_views = {
+  { name = "My PRs", key = "1", layout = "compact", search = "author:@me sort:updated-desc" },
+  {
+    name = "My review requests",
+    key = "2",
+    layout = "compact",
+    search = "user-review-requested:@me sort:updated-desc",
+  },
+}
+-- The team slug belongs to the machine, outside the shared Neovim configuration.
+local atlas_team_file = vim.fs.joinpath(vim.env.XDG_CONFIG_HOME or vim.fn.expand("~/.config"), "atlas/github-team")
+if vim.fn.filereadable(atlas_team_file) == 1 then
+  local team = vim.trim(vim.fn.readfile(atlas_team_file, "", 1)[1] or "")
+  if team:match("^[%w-]+/[%w_-]+$") then
+    table.insert(atlas_views, {
+      name = "Team requests",
+      key = "3",
+      layout = "compact",
+      search = "team-review-requested:" .. team .. " sort:updated-desc",
+    })
+  end
+end
+
+require("atlas").setup({
+  providers = { github = {} },
+  ui = { statusline = { show_hints = true } },
+  pulls = { github = { views = atlas_views }, diff = { lsp = { enabled = true } } },
+})
 
 local which_key = require("which-key")
 which_key.setup({

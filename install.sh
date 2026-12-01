@@ -6,7 +6,7 @@
 # --omp-agents links only the OMP reviewer definitions.
 # --billing-knowledge links only skills from the existing private knowledge source.
 # --ai-workflow links the shared workflow skills and OMP reviewers.
-# --clean-view links the Herdr checklist popup and its shortcut.
+# --review-tools links Atlas notes, the tuicr and Herdr settings and the review skill.
 # --echospool links the sibling EchoSpool skill and launcher on demand.
 set -euo pipefail
 
@@ -180,6 +180,27 @@ link_echospool() {
   link "$source/scripts/herdr-echospool" "$HOME/.local/bin/herdr-echospool"
 }
 
+link_review_tools() {
+  local shared_skill="$HOME/.agents/skills/tuicr" name dest
+  # Retire only the Clean View links created by this installer.
+  for name in clean-view omp-progress.py; do
+    dest="$XDG_CONFIG_HOME/herdr/$name"
+    if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$DOTFILES/.config/herdr/$name" ]; then
+      rm "$dest"
+      echo "pruned     $dest (retired Clean View link)"
+    fi
+  done
+  link "$DOTFILES/.config/nvim/scripts/atlas-notes" "$HOME/.local/bin/atlas-notes"
+  link "$DOTFILES/.omp/agent/extensions/atlas-notes.ts" "$HOME/.omp/agent/extensions/atlas-notes.ts"
+  link "$DOTFILES/.config/tuicr/config.toml" "$XDG_CONFIG_HOME/tuicr/config.toml"
+  link "$DOTFILES/.config/tuicr/themes/terminal-mocha.toml" "$XDG_CONFIG_HOME/tuicr/themes/terminal-mocha.toml"
+  link "$DOTFILES/.config/tuicr/themes/Catppuccin Mocha.tmTheme" "$XDG_CONFIG_HOME/tuicr/themes/Catppuccin Mocha.tmTheme"
+  link "$DOTFILES/.config/herdr/pickr.toml" "$XDG_CONFIG_HOME/herdr/plugins/config/pickr/config.toml"
+  if [ -f "$shared_skill/SKILL.md" ] && [ ! -L "$HOME/.claude/skills" ]; then
+    link "$shared_skill" "$HOME/.claude/skills/tuicr"
+  fi
+}
+
 link_ai_workflow() {
   local skills_root
   link_billing_knowledge
@@ -195,11 +216,6 @@ link_ai_workflow() {
   done
 }
 
-link_clean_view() {
-  link "$DOTFILES/.config/herdr/clean-view" "$XDG_CONFIG_HOME/herdr/clean-view"
-  link "$DOTFILES/.config/herdr/omp-progress.py" "$XDG_CONFIG_HOME/herdr/omp-progress.py"
-}
-
 if [ "$#" -gt 0 ]; then
   if [ "$#" -eq 1 ]; then
     case "$1" in
@@ -207,11 +223,10 @@ if [ "$#" -gt 0 ]; then
       --omp-agents) link_children "$DOTFILES/.omp/agent/agents" "$HOME/.omp/agent/agents"; exit 0 ;;
       --billing-knowledge) link_billing_knowledge; exit 0 ;;
       --ai-workflow) link_ai_workflow; exit 0 ;;
-      --omp-progress) link_clean_view; exit 0 ;;
-      --clean-view) link_clean_view; link "$DOTFILES/.config/herdr/config.toml" "$XDG_CONFIG_HOME/herdr/config.toml"; exit 0 ;;
+      --review-tools) link_review_tools; exit 0 ;;
     esac
   fi
-  echo "Usage: $0 [--omp-agents | --billing-knowledge | --ai-workflow | --clean-view | --omp-progress | --echospool]" >&2
+  echo "Usage: $0 [--omp-agents | --billing-knowledge | --ai-workflow | --review-tools | --echospool]" >&2
   exit 2
 fi
 
@@ -413,7 +428,7 @@ done
 # diff before committing. The herdr<->omp bridge in ~/.omp/agent/extensions is
 # herdr-managed (herdr integration install omp) and stays local.
 link "$DOTFILES/.config/herdr/config.toml" "$XDG_CONFIG_HOME/herdr/config.toml"
-link_clean_view
+link_review_tools
 for f in config.yml mcp.json AGENTS.md lsp.json dap.json; do
   link "$DOTFILES/.omp/agent/$f" "$HOME/.omp/agent/$f"
 done

@@ -16,23 +16,23 @@ secrets:
 checkpoint:
   enabled: true
 modelRoles:
-  default: openai-codex/gpt-6-astra:medium
-  slow: openai-codex/gpt-6-astra:high
-  plan: openai-codex/gpt-6-astra:medium
+  default: openai-codex/gpt-6.2-astra:medium
+  slow: openai-codex/gpt-6.2-astra:high
+  plan: openai-codex/gpt-6.2-astra:medium
   advisor: anthropic/claude-opus-5-5:medium
-  task: openai-codex/gpt-6.1-sol:medium
+  task: openai-codex/gpt-6.2-sol:medium
   tiny: openai-codex/gpt-6-luna:low
   commit: openai-codex/gpt-6-luna:low
-  code: openai-codex/gpt-6.1-sol:medium
-  judgment: openai-codex/gpt-6-astra:medium
+  code: openai-codex/gpt-6.2-sol:medium
+  judgment: openai-codex/gpt-6.2-astra:medium
   designer: anthropic/claude-opus-5-5:medium
   adversary: anthropic/claude-opus-5-5:high
-  review: openai-codex/gpt-6.1-sol:medium
+  review: openai-codex/gpt-6.2-sol:medium
   flash: openai-codex/gpt-6-luna:low
   smol: openai-codex/gpt-6-luna:low
   panel_opus: anthropic/claude-opus-5-5:high
-  panel_sol: openai-codex/gpt-6.1-sol:high
-  panel_fable: anthropic/claude-fable-5-1:high
+  panel_sol: openai-codex/gpt-6.2-sol:high
+  panel_fable: anthropic/claude-fable-5-2:high
   fast: openai-codex/gpt-6-luna:low
 symbolPreset: nerd
 theme:
@@ -53,7 +53,7 @@ disabledProviders:
   - agent-plugins
 hideThinkingBlock: true
 display:
-  hideToolActivity: true
+  toolActivity: hidden
 todo:
   eager: preferred
 tasks:
@@ -110,7 +110,7 @@ retry:
 mnemopi:
   retainEveryNTurns: 8
   injectionTokenLimit: 3000
-  scoping: per-project-tagged
+  scoping: per-project
 compaction:
   enabled: true
   methodOrder:
@@ -124,6 +124,7 @@ compaction:
   thresholdTokens: 120000
   modelThresholds:
     openai-codex/gpt-6-astra: "f200000"
+    openai-codex/gpt-6.2-astra: "f200000"
   idleEnabled: false
 read:
   summarize:

@@ -138,6 +138,7 @@ binds none of these keys, so passing them through would only strand you.
 | `C-a m` | mark the pane for `swap-pane`/`join-pane` (stock tmux) |
 | `C-a - = ( )` | resize by 10 cells (up / down / left / right) — this shadows stock `(`/`)` = previous/next **client** (`switch-client -p/-n`; use `C-a S` or `C-a L` instead) and `-`/`=` = `delete-buffer`/`choose-buffer` (`C-a #` still lists buffers) |
 | `C-a Enter` | **scratch shell** — a popup shell in this pane's cwd; any key dismisses it once the shell exits |
+| `C-a G` | open the tuicr review picker in a floating pane rooted in the current checkout. Use `:wq` to save and exit. |
 | `C-a e` | **broadcast** — toggle typing into every pane of this window |
 | `C-a g` | **agent-log picker** — fzf over `~/.cache/agent-logs/`, newest first, Enter pages it in `less -R` |
 

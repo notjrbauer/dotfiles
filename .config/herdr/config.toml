@@ -42,11 +42,3 @@ previous_workspace = "prefix+p"
 switch_workspace = "prefix+shift+1..9"
 next_tab = "prefix+ctrl+n"
 previous_tab = "prefix+ctrl+p"
-
-# The popup receives the pane that opened it, even when several agents share a tab.
-[[keys.command]]
-key = "prefix+i"
-type = "popup"
-command = 'bun "${XDG_CONFIG_HOME:-$HOME/.config}/herdr/clean-view/main.ts"'
-width = "78%"
-height = "48%"

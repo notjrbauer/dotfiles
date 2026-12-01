@@ -1,0 +1,5 @@
+theme = "terminal-mocha"
+diff_view = "side-by-side"
+editor = "nvim"
+# Follow local edits while an agent works in the same checkout.
+diff_watch_interval_ms = 2000

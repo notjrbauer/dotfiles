@@ -135,22 +135,26 @@ OMP emphasizes plain progress labels such as `Step 1/3:` and `Phase 2/4:`
 when they start a line in an assistant reply. The native renderer changes
 only the terminal display. `./install.sh --ai-workflow` installs it.
 
-For a larger checklist in Herdr, focus an OMP, Codex or Claude agent and
-press **Ctrl+A**, then **i**. This optional popup reads that agent's recorded checklist
-(OMP todos, Codex plans or Claude tasks/todos). A moving bar marks work in
-progress. **Space** folds the list, **↑/↓** scroll and **q** returns to the agent.
-The popup makes no model calls and adds no tools to the agent's context.
+### Reviewing a diff
 
-`./install.sh --clean-view` installs the popup and keybinding. An existing
-Herdr client can pick up the binding with **Ctrl+A**, then **Shift+R**.
-The checklist layout and ten-cell meters are adapted from
-[Integralist's Clean View](https://github.com/Integralist/pi-clean-view).
-In the original Pi extension, `/simple` toggles the inline view and
-**Ctrl+Space** opens the active task inspector. **Ctrl+A**, then **i** is
-the local Herdr binding.
-His [Claude plugin](https://github.com/Integralist/agent-skills/tree/1d7fcc44a15104e207b851311520ed4a0afd469d/.claude/plugins/clean-view)
-also offers per-task logs and can require a plan before a tool runs. The Herdr
-shortcut displays progress recorded by the focused client.
+In Neovim, use `:Atlas review <PR URL>` for a pull request or
+`:Atlas diff main...HEAD` to compare the current branch with main. Atlas
+uses the editor's colorscheme. In a terminal, use `tuicr pr <PR URL>` from
+any directory or `tuicr -w` in the checkout containing the edits. The
+working-tree view refreshes every two seconds. Press `c` on a line to
+comment, `y` to copy your review, and `:wq` to save and exit.
+
+In Herdr, Ctrl-click a PR link to open tuicr. In tmux, press **Ctrl+A**,
+then **Shift+G**, to open the review picker in a floating pane. For work in
+another checkout, tell the agent “Use the tuicr skill to open a review of
+the uncommitted changes in [absolute worktree path].” The skill opens a
+sibling pane in Herdr or tmux and returns your exported notes.
+
+On a new Mac, the Brewfile supplies tuicr and `vim.pack` installs Atlas.
+Install the [upstream skill](https://github.com/agavra/tuicr/tree/v0.30.0/skills/tuicr)
+in `~/.agents/skills/tuicr`, then run `./install.sh --review-tools` to share
+it with Claude and OMP and link the review settings. Install the PR-link
+handler with `herdr plugin install tomasvarga/herdr-pickr --ref e393ef593e44d2497f43d20aa7b0e4a26ea3d445`.
 
 ## What's deliberately absent
 
@@ -188,3 +192,9 @@ Keep a repository's own procedures in its `.agents/skills/` directory.
 Codex and OMP discover them when launched in that checkout. Eng-mode checks
 for `project-standards` and `verify-project` there or in `.omp/skills/`
 before starting a code change.
+
+For a private Atlas review, OMP exposes `atlas_notes_list` and
+`atlas_notes_add`. Claude and Codex can use `atlas-notes --help` for the
+same local notes. Run `./install.sh --review-tools` to link the adapter and
+CLI. The optional `~/.config/atlas/github-team` file takes one `org/team`
+slug for the third queue in `:Atlas pulls github`.

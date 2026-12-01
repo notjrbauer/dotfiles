@@ -6,7 +6,11 @@ description: Save, find or resume a local HTML artifact with its editable data a
 # File artifacts
 
 For a lookup, find the title or stable ID in the owning project's registry.
-Follow its handoff to the editable source and return that path.
+For someone who wants to read the artifact, lead with the verified hosted
+chapter URL when it matches the requested version. For an offline or newer
+local version on macOS, give a browser command such as
+`open -a "Google Chrome" "/absolute/path/to/guide.html"`. Label an editable
+file link as source when the user wants to work on the HTML.
 
 Before reconciling hosted state, migrating an editable tracker or publishing,
 read the [hosted-state procedure](references/hosted-state.md). Publication

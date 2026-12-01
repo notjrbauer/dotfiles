@@ -22,6 +22,7 @@
 DOTFILES := $(patsubst %/,%,$(dir $(realpath $(lastword $(MAKEFILE_LIST)))))
 XDG      := $(if $(XDG_CONFIG_HOME),$(XDG_CONFIG_HOME),$(HOME)/.config)
 ROOTS    := $(HOME) $(XDG) $(HOME)/.claude $(HOME)/.agents $(HOME)/.hammerspoon $(HOME)/.omp/agent
+ROOTS    += $(XDG)/tuicr/themes $(XDG)/herdr/plugins/config/pickr $(HOME)/.local/bin
 SHELL    := /bin/bash
 
 .DEFAULT_GOAL := help
