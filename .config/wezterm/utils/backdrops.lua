@@ -1,5 +1,4 @@
 local wezterm = require('wezterm')
-local colors = require('colors.custom')
 
 -- Random backdrop from ./backdrops, washed with the theme background. Only the
 -- startup path exists: wezterm.lua calls set_images():random() (glob must run
@@ -42,10 +41,10 @@ end
 
 ---The `background` option: the image, then a 90%-opaque wash of the theme
 ---background over it. With no image, the wash alone.
-function BackDrops:initial_options()
+function BackDrops:initial_options(background)
   local layers = {
     {
-      source = { Color = colors.background },
+      source = { Color = background },
       height = '120%',
       width = '120%',
       vertical_offset = '-10%',

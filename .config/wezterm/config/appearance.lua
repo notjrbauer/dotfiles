@@ -1,5 +1,6 @@
+local wezterm = require('wezterm')
 local backdrops = require('utils.backdrops')
-local colors = require('colors.custom')
+local scheme = 'Catppuccin Mocha'
 local fonts = require('config.fonts')
 
 return {
@@ -7,9 +8,7 @@ return {
   -- 20240128). No adapter pinning: the old pick_best() forced the discrete
   -- Radeon on for a terminal, and webgpu_preferred_adapter overrides
   -- webgpu_power_preference anyway, so one of the two was always dead.
-  -- LowPower is the default and what a laptop wants. max_fps stays at its
-  -- default (60, the panel's rate); animation_fps only drives cursor-blink
-  -- and bell easing and defaults to 10.
+  -- Keep the default frame limit. animation_fps controls cursor and bell easing.
   front_end = 'WebGpu',
   animation_fps = 60,
 
@@ -18,18 +17,16 @@ return {
   cursor_blink_rate = 650,
   cursor_blink_ease_in = 'EaseOut',
   cursor_blink_ease_out = 'EaseOut',
-  force_reverse_video_cursor = true,
 
   -- Styling
   underline_thickness = '1.5pt',
-  colors = colors,
+  color_scheme = scheme,
   font = fonts.font,
   font_size = fonts.font_size,
-  -- Slightly larger text on the 45-inch OLED (WezTerm defaults to 72 DPI).
-  dpi_by_screen = { ['LG ULTRAGEAR+'] = 80 },
+  dpi_by_screen = fonts.dpi_by_screen,
 
   -- Background
-  background = backdrops:initial_options(),
+  background = backdrops:initial_options(wezterm.color.get_builtin_schemes()[scheme].background),
 
   -- Window
   window_padding = {

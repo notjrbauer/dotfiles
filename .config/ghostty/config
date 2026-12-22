@@ -1,19 +1,19 @@
-# Ghostty config — mirrors .config/wezterm/* (colors/custom.lua, config/appearance.lua,
+# Ghostty config — mirrors .config/wezterm/* (config/appearance.lua,
 # config/fonts.lua, config/bindings.lua, utils/backdrops.lua)
 # Target: Ghostty 1.4.0, macOS. Location: ~/.config/ghostty/config
-# Palette: slightly-altered Catppuccin Mocha (base swapped to #1f1f28).
 # Every option/action below verified against the 1.4.0 binary
 # (+show-config --default --docs, +list-actions, +validate-config).
 
 # ---------------------------------------------------------------------------
-# Font  (fonts.lua: JetBrains Mono Semibold @ 14pt on macOS)
+# Font (matches WezTerm's config/fonts.lua)
 # ---------------------------------------------------------------------------
-font-family = JetBrains Mono
+font-family = JetBrainsMono Nerd Font Mono
+# Match WezTerm's DemiBold base and its generated bold and italic rules.
 font-style = SemiBold
+font-style-italic = SemiBold Italic
+font-style-bold = ExtraBold
+font-style-bold-italic = ExtraBold Italic
 font-size = 14
-# Give shell text a little more stroke weight on macOS.
-font-thicken = true
-font-thicken-strength = 128
 # wezterm: bold_brightens_ansi_colors = true (bold-is-bright is a deprecated
 # alias since 1.2.0; bold-color = bright is the current spelling)
 bold-color = bright
@@ -22,54 +22,22 @@ bold-color = bright
 adjust-underline-thickness = 1
 
 # ---------------------------------------------------------------------------
-# Colors  (colors/custom.lua)
+# Catppuccin's published Ghostty theme. Keep the file under themes/ unmodified.
+# https://github.com/catppuccin/ghostty/blob/92b40c1137b647bdc21f999c098d19d3f59a0227/themes/catppuccin-mocha.conf
 # ---------------------------------------------------------------------------
-background = #1f1f28
-foreground = #cdd6f4
+theme = catppuccin-mocha.conf
 
-# ansi 0-7
-palette = 0=#45475a
-palette = 1=#f38ba8
-palette = 2=#a6e3a1
-palette = 3=#f9e2af
-palette = 4=#89b4fa
-palette = 5=#f5c2e7
-palette = 6=#94e2d5
-palette = 7=#bac2de
-# brights 8-15
-palette = 8=#585b70
-palette = 9=#f38ba8
-palette = 10=#a6e3a1
-palette = 11=#f9e2af
-palette = 12=#89b4fa
-palette = 13=#f5c2e7
-palette = 14=#94e2d5
-palette = 15=#a6adc8
-# indexed (custom.lua `indexed`)
-palette = 16=#fab387
-palette = 17=#f5e0dc
-
-selection-background = #585b70
-selection-foreground = #cdd6f4
-
-# ---------------------------------------------------------------------------
-# Cursor  (appearance.lua: BlinkingBlock + force_reverse_video_cursor = true)
-# force_reverse_video_cursor wins over custom.lua's rosewater cursor in wezterm,
-# so mirror the effective behavior: cursor inverts the cell.
-# ---------------------------------------------------------------------------
 cursor-style = block
 cursor-style-blink = true
-cursor-color = cell-foreground
-cursor-text = cell-background
 # NOT SUPPORTED: cursor_blink_rate / blink easing curves (wezterm 650ms EaseOut).
 # Ghostty blink cadence follows the OS; only on/off is configurable.
 
 # ---------------------------------------------------------------------------
-# Background  (utils/backdrops.lua: random image, centered, under a #1f1f28
+# Background  (utils/backdrops.lua: random image, centered, under a #1e1e2e
 # overlay at 0.90 opacity)
 # Ghostty layering: background color + image are composited as the terminal
 # background; background-image-opacity < 1 mixes the image INTO the background
-# color, so 0.10 image = 90% #1f1f28 wash — same look as wezterm's overlay.
+# color, so 0.10 image = 90% #1e1e2e wash — same look as wezterm's overlay.
 # background-opacity is whole-window transparency on top of that composite.
 # wezterm never sets window_background_opacity (opaque window), so keep 1.0
 # here; the 90% wash comes entirely from background-image-opacity.
@@ -121,9 +89,6 @@ confirm-close-surface = false
 # ---------------------------------------------------------------------------
 # inactive_pane_hsb { brightness = 0.65 }
 unfocused-split-opacity = 0.65
-unfocused-split-fill = #1f1f28
-# custom.lua split = overlay0
-split-divider-color = #6c7086
 
 # ---------------------------------------------------------------------------
 # Startup
@@ -199,7 +164,7 @@ keybind = f12=inspector:toggle
 # NOT SUPPORTED (wezterm-only), for the record:
 # - Lua config (Ghostty: plain text; Metal is automatic on macOS)
 # - max_fps / animation_fps caps (Ghostty renders on-demand, synced to display)
-# - visual_bell fade animation + color (custom.lua mocha.red); bell-features
+# - visual_bell fade animation + color; bell-features
 #   above is the closest
 # - scrollbar_thumb / compose_cursor / tab_bar colors (native macOS widgets)
 # - ctrl+click to open links (macOS Ghostty hardcodes cmd+hover+click; the

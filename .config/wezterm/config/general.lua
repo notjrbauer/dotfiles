@@ -8,6 +8,7 @@ return {
   use_ime = false,
 
   scrollback_lines = 20000,
+  enable_kitty_graphics = true,
 
   -- Nightly cask: brew is the upgrade path; the built-in check only knows
   -- about stable releases.
