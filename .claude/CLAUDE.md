@@ -2,6 +2,8 @@
 
 Apply everywhere; a project's own `AGENTS.md` / `CLAUDE.md` wins on conflict.
 
+When starting work under `~/dev`, load `~/dev/CLAUDE.md` when it exists and applies to the target checkout. When work moves to another checkout or linked worktree, read its applicable `AGENTS.md` or `CLAUDE.md` before using it. Reuse instructions already in context. Personal projects follow their own scope.
+
 ## Ethos
 
 - **No clock, no shortcuts.** Correct & slow beats shoddy & fast.

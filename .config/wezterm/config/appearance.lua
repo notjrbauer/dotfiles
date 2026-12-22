@@ -25,6 +25,8 @@ return {
   colors = colors,
   font = fonts.font,
   font_size = fonts.font_size,
+  -- Slightly larger text on the 45-inch OLED (WezTerm defaults to 72 DPI).
+  dpi_by_screen = { ['LG ULTRAGEAR+'] = 80 },
 
   -- Background
   background = backdrops:initial_options(),
@@ -42,7 +44,6 @@ return {
   window_close_confirmation = 'NeverPrompt',
   adjust_window_size_when_changing_font_size = false,
 
-  -- Tabs: tmux owns tabs and windows; the bar is off, so no bar styling.
   enable_tab_bar = false,
   switch_to_last_active_tab_when_closing_tab = true,
 
