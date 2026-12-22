@@ -20,10 +20,7 @@ for _, plugin in ipairs({
 }) do
   vim.g["loaded_" .. plugin] = 1
 end
--- No remote-plugin providers are used here (typescript-tools and the LSPs
--- spawn their own processes). Off, they stop costing a `:checkhealth` warning
--- each and, on the nightly, a provider health exception (ENOENT) that turned
--- `make test` red for no reason.
+-- Language servers run as separate processes. No plugin needs a remote provider.
 for _, provider in ipairs({ "node", "perl", "python3", "ruby" }) do
   vim.g["loaded_" .. provider .. "_provider"] = 0
 end
@@ -128,7 +125,7 @@ opt.splitbelow = true
 opt.splitright = true
 opt.splitkeep = "screen"
 opt.timeoutlen = 300
-opt.updatetime = 200 -- CursorHold latency for anything that hooks it (typescript-tools code lens, gitsigns blame)
+opt.updatetime = 200 -- CursorHold latency
 opt.scrolloff = 8
 opt.sidescrolloff = 8
 
@@ -276,6 +273,9 @@ local function register_format_on_save(client, bufnr, opts)
     group = group,
     buf = bufnr,
     callback = function()
+      if client:is_stopped() or not client.attached_buffers[bufnr] then
+        return true -- remove the stale handler after a detach
+      end
       if not autoformat_enabled(bufnr) then
         return
       end
@@ -291,8 +291,6 @@ local function register_format_on_save(client, bufnr, opts)
 end
 
 local function setup_format_on_save(client, bufnr)
-  -- gopls/ruff/typescript-tools are dispatched to their own handlers in
-  -- LspAttach; this generic path only runs for everything else.
   if not client:supports_method("textDocument/formatting") then
     return
   end
@@ -356,6 +354,16 @@ local function setup_ruff_on_save(client, bufnr)
     gate = ruff_format_opted_in,
     organize = { use_diagnostics = false, run_commands = false },
   })
+end
+
+-- Homebrew keeps LLVM off PATH. Respect a custom clangd, then prefer LLVM
+-- over the older one in the Xcode command line tools.
+local clangd = "clangd"
+if vim.fn.exepath("clangd") == "/usr/bin/clangd" then
+  local llvm = (vim.env.HOMEBREW_PREFIX or "/opt/homebrew") .. "/opt/llvm/bin/clangd"
+  if vim.fn.executable(llvm) == 1 then
+    clangd = llvm
+  end
 end
 
 local servers = {
@@ -434,12 +442,12 @@ local servers = {
 
   clangd = {
     cmd = {
-      "clangd",
+      clangd,
       "--background-index",
       "--clang-tidy",
       "--header-insertion=iwyu",
       "--completion-style=detailed",
-      "--function-arg-placeholders",
+      "--function-arg-placeholders=1",
     },
   },
 
@@ -470,6 +478,7 @@ local servers = {
     end,
   },
 
+  tsc = {},
   zls = {},
   marksman = {},
 }
@@ -546,8 +555,6 @@ vim.pack.add({
 
   -- LSP / tooling
   { src = gh("neovim/nvim-lspconfig") },
-  { src = gh("nvim-lua/plenary.nvim") },
-  { src = gh("pmizio/typescript-tools.nvim") },
 
   -- Formatting
   { src = gh("stevearc/conform.nvim") },
@@ -601,11 +608,22 @@ if vim.fn.filereadable(atlas_team_file) == 1 then
     })
   end
 end
+table.insert(atlas_views, {
+  name = "This repository",
+  key = "4",
+  current_repo = true,
+  layout = "compact",
+  search = "sort:updated-desc",
+})
 
 require("atlas").setup({
   providers = { github = {} },
-  ui = { statusline = { show_hints = true } },
-  pulls = { github = { views = atlas_views }, diff = { lsp = { enabled = true } } },
+  ui = { picker = "fzf-lua", statusline = { show_hints = true } },
+  pulls = {
+    github = { views = atlas_views },
+    repo_config = { paths = { ["*/*"] = "~/dev/*/*" } },
+    diff = { lsp = { enabled = true }, explorer = { focus_on_select = true } },
+  },
 })
 
 local which_key = require("which-key")
@@ -615,6 +633,7 @@ which_key.setup({
     return ctx.plugin and 0 or 200
   end,
   spec = {
+    { "<leader>a", group = "Atlas" },
     { "<leader>c", group = "code" },
     { "<leader>f", group = "file/find" },
     { "<leader>h", group = "hunks" },
@@ -668,6 +687,13 @@ vim.schedule(function()
   local fzf = require("fzf-lua")
   local fzf_actions = require("fzf-lua.actions")
 
+  -- The picker renders in a Neovim terminal buffer. Use text cells there
+  -- so images scroll away cleanly as the selection moves.
+  local extensions = {}
+  for _, ext in ipairs({ "png", "jpg", "jpeg", "gif", "webp" }) do
+    extensions[ext] = { "chafa", "--format=symbols", "--animate=off", "--" }
+  end
+
   fzf.setup({
     fzf_colors = true,
     fzf_opts = {
@@ -675,7 +701,7 @@ vim.schedule(function()
       ["--info"] = "inline-right",
     },
     defaults = { formatter = "path.filename_first" },
-    previewers = { builtin = { syntax_limit_b = 1024 * 100 } },
+    previewers = { builtin = { syntax_limit_b = 1024 * 100, extensions = extensions } },
     winopts = {
       height = 0.85,
       width = 0.80,
@@ -871,15 +897,17 @@ local function notify_lsp_loaded(name)
   end, 1600)
 end
 
-local lsp_toast_seen = {} -- client ids already announced this session
+local lsp_toast_seen = setmetatable({}, { __mode = "k" })
+local idle_stops = {}
 vim.api.nvim_create_autocmd("LspAttach", {
   group = augroup("lsp_attach"),
   callback = function(ev)
     local client = assert(vim.lsp.get_client_by_id(ev.data.client_id))
+    idle_stops[client.id] = nil
 
-    -- One toast per server instance (a restart gets a fresh id -> re-announces).
-    if not lsp_toast_seen[ev.data.client_id] then
-      lsp_toast_seen[ev.data.client_id] = true
+    -- One toast per server instance. Let stopped clients be collected.
+    if not lsp_toast_seen[client] then
+      lsp_toast_seen[client] = true
       notify_lsp_loaded(client.name)
     end
 
@@ -887,12 +915,34 @@ vim.api.nvim_create_autocmd("LspAttach", {
       setup_gopls_on_save(client, ev.buf)
     elseif client.name == "ruff" then
       setup_ruff_on_save(client, ev.buf)
-    elseif client.name == "typescript-tools" then
-    -- conform (Prettier) owns TS/JS formatting; never let tsserver format on
-    -- save, since it ignores .prettierrc and reformats the whole buffer.
     else
       setup_format_on_save(client, ev.buf)
     end
+  end,
+})
+
+-- LspDetach fires just before the buffer leaves attached_buffers. Keep a
+-- server warm across quick reopens, but retire it after the last buffer goes.
+vim.api.nvim_create_autocmd("LspDetach", {
+  group = augroup("lsp_idle_stop"),
+  callback = function(ev)
+    local id = ev.data.client_id
+    local client = vim.lsp.get_client_by_id(id)
+    if not client or not servers[client.name] or vim.tbl_count(client.attached_buffers) > 1 then
+      return
+    end
+    local timer
+    timer = vim.defer_fn(function()
+      if idle_stops[id] ~= timer then
+        return
+      end
+      idle_stops[id] = nil
+      local current = vim.lsp.get_client_by_id(id)
+      if current and not next(current.attached_buffers) then
+        current:stop()
+      end
+    end, 30000)
+    idle_stops[id] = timer
   end,
 })
 
@@ -904,38 +954,11 @@ vim.lsp.config("*", {
 for name, cfg in pairs(servers) do
   vim.lsp.config(name, cfg)
 end
+-- Register automatic activation by filetype and workspace root.
 vim.lsp.enable(vim.tbl_keys(servers))
 
--- typescript-tools + its rpc/tsserver submodules are the single largest startup
--- cost (~40-60ms) and the only startup consumer of plenary (~5ms), yet they only
--- ever serve JS/TS buffers. Defer require+setup to the first such buffer's
--- FileType. vim.pack.add already put the plugin on the runtimepath, so no packadd
--- is needed; the eager LspAttach dispatch above still fires for the client this
--- starts. The buffer that triggered this is already open, so re-emit FileType on
--- it once setup() has registered the plugin's attach autocmds.
-vim.api.nvim_create_autocmd("FileType", {
-  group = augroup("typescript_tools_lazy"),
-  pattern = { "javascript", "javascriptreact", "typescript", "typescriptreact", "typescript.tsx" },
-  once = true,
-  callback = function()
-    require("typescript-tools").setup({
-      settings = {
-        tsserver_file_preferences = {
-          includeInlayParameterNameHints = "all",
-          includeInlayFunctionParameterTypeHints = true,
-          includeInlayVariableTypeHints = true,
-        },
-      },
-    })
-    vim.api.nvim_exec_autocmds("FileType", { buf = 0 })
-  end,
-})
-
--- Prettier (via conform) owns web/JS/TS formatting so on-save diffs match the
--- project's own .prettierrc instead of tsserver's built-in style. Prettier only
--- runs when the project actually configures it (require_cwd + a prettier config
--- file), so repos without Prettier are never reformatted. It also prefers the
--- project-local node_modules/.bin/prettier, matching the repo's exact version.
+-- Conform runs Prettier only in projects with a config file and prefers
+-- the project's own node_modules/.bin/prettier.
 local conform = require("conform")
 local conform_util = require("conform.util")
 
@@ -1205,6 +1228,13 @@ map({ "n", "v" }, "<leader>cf", function()
   conform.format({ async = false, lsp_format = "fallback" })
 end, { desc = "Format Buffer" })
 
+-- Atlas reviews
+map("n", "<leader>ap", "<cmd>Atlas pulls github<CR>", { desc = "Pull Request Queues" })
+map("n", "<leader>ar", "<cmd>Atlas review<CR>", { desc = "Review Pull Request" })
+map("n", "<leader>a.", "<cmd>Atlas review .<CR>", { desc = "Review Current Branch" })
+map("n", "<leader>ad", "<cmd>Atlas diff<CR>", { desc = "Diff Working Tree" })
+map("n", "<leader>an", "<cmd>Atlas notes .<CR>", { desc = "Repository Notes" })
+
 -- Files / grep / picker
 map("n", "<leader><leader>", lazy_fzf("files"), { desc = "Find Files" })
 map("n", "<leader>ff", lazy_fzf("files"), { desc = "Find Files" })
@@ -1357,9 +1387,9 @@ end, { desc = "Run Shell Command" })
 vim.api.nvim_create_autocmd("TextYankPost", {
   group = augroup("highlight_yank"),
   callback = function()
-    -- on_yank was renamed hl_op in 0.13 (removal in 0.14); same opts, and it
-    -- also handles TextPutPost if a paste flash is ever wanted here.
-    vim.hl.hl_op({ timeout = 150 })
+    -- Neovim 0.12 uses the earlier name.
+    local highlight = vim.hl.hl_op or vim.hl.on_yank
+    highlight({ timeout = 150 })
   end,
 })
 
@@ -1412,8 +1442,9 @@ local hlsearch_keys = {
 }
 
 local hlsearch_ns = vim.api.nvim_create_namespace("toggle_hlsearch")
-vim.on_key(function(char)
-  if vim.fn.mode() ~= "n" then
+vim.on_key(function(char, typed)
+  -- Ignore the trailing zv generated by the n/N mappings.
+  if typed == "" or vim.fn.mode() ~= "n" then
     return
   end
 
@@ -1477,7 +1508,13 @@ vim.schedule(function()
     { "Qall",  "qall" },
     -- stylua: ignore end
   }) do
-    vim.cmd.cnoreabbrev(abbr[1], abbr[2])
+    -- Correct only the command itself. Searches and arguments like :edit W stay literal.
+    vim.keymap.set("ca", abbr[1], function()
+      if vim.fn.getcmdtype() == ":" and vim.fn.getcmdline() == abbr[1] then
+        return abbr[2]
+      end
+      return abbr[1]
+    end, { expr = true })
   end
 end)
 

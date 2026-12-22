@@ -162,9 +162,22 @@ only the terminal display. `./install.sh --ai-workflow` installs it.
 
 ### Reviewing a diff
 
-In Neovim, use `:Atlas review <PR URL>` for a pull request or
+In Neovim, press `Space a` to see the Atlas shortcuts.
+
+| Key | Action |
+| --- | --- |
+| `Space a d` | Review uncommitted changes |
+| `Space a p` | Open GitHub queues for your PRs, review requests, optional team and current repo |
+| `Space a r` | Pick a pull request in this repo |
+| `Space a .` | Review the current branch’s pull request |
+| `Space a n` | Read local review notes for this repo |
+
+Use `:Atlas review <PR URL>` for a specific pull request or
 `:Atlas diff main...HEAD` to compare the current branch with main. Atlas
-uses the editor's colorscheme. In a terminal, use `tuicr pr <PR URL>` from
+looks for local clones under `~/dev/<owner>/<repo>` and prefers the current
+checkout. Press Enter on a changed file to focus its diff.
+
+In a terminal, use `tuicr pr <PR URL>` from
 any directory or `tuicr -w` in the checkout containing the edits. The
 working-tree view refreshes every two seconds. Press `c` on a line to
 comment, `y` to copy your review, and `:wq` to save and exit.
@@ -219,7 +232,8 @@ for `project-standards` and `verify-project` there or in `.omp/skills/`
 before starting a code change.
 
 For a private Atlas review, OMP exposes `atlas_notes_list` and
-`atlas_notes_add`. Claude and Codex can use `atlas-notes --help` for the
-same local notes. Run `./install.sh --review-tools` to link the adapter and
+`atlas_notes_add`. Claude and Codex can list, add, update or delete the
+same local notes with `atlas-notes`. Run `atlas-notes --help` for examples
+and `./install.sh --review-tools` to link the adapter and
 CLI. The optional `~/.config/atlas/github-team` file takes one `org/team`
 slug for the third queue in `:Atlas pulls github`.

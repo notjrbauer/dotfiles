@@ -12,7 +12,7 @@ NVIM_INSTALL := ./scripts/install-nvim-nightly.sh
 # Display available commands
 help:
 	@echo "Available commands:"
-	@echo "  make clean           - 🧹 Remove Neovim cache, state, and lock file"
+	@echo "  make clean           - 🧹 Clear generated Lua and Catppuccin caches"
 	@echo "  make install         - ⬇️  Install Neovim Nightly (download + symlink)"
 	@echo "  make stable          - ⬇️  Install the latest Neovim stable release"
 	@echo "  make upgrade         - ⬆️  Re-download the latest Neovim Nightly"
@@ -36,13 +36,12 @@ help:
 	@echo "  make debug           - 🆘  Start without deps"
 	@echo "  make help            - 🆘  Show this help message"
 
+# Atlas keeps review worktrees in the cache and notes in the data directory.
+# Leave both intact, along with undo history, swap files and installed plugins.
 clean:
-	@echo "🧹 Cleaning Neovim files..."
-	rm -rf \
-		~/.local/share/nvim \
-		~/.local/state/nvim \
-		~/.cache/nvim
-	@echo "✅ Done cleaning."
+	@echo "🧹 Clearing Lua and Catppuccin caches..."
+	@cache="$${XDG_CACHE_HOME:-$${HOME:?}/.cache}/$${NVIM_APPNAME:-nvim}"; \
+	  rm -rf -- "$$cache/luac" "$$cache/catppuccin"
 
 install nightly:
 	@echo "⬇️  Installing Neovim Nightly..."
@@ -107,17 +106,16 @@ plugins-reinstall:
 # for mason's ensure_installed now that mason is gone. nvim-lspconfig resolves
 # each server from PATH and native vim.lsp.enable() enables them. Re-run to
 # upgrade where the underlying tool supports it.
-#   clangd ships with the Xcode Command Line Tools (xcode-select --install).
+#   clangd ships with the Xcode Command Line Tools. init.lua also detects Homebrew LLVM.
 #   zls must match your Zig version; brew's zls tracks recent Zig releases.
 servers:
 	@echo "🔧 Installing LSP servers…"
-	brew install lua-language-server marksman zls
+	brew install lua-language-server marksman typescript zls
 	go install golang.org/x/tools/gopls@latest
 	rustup component add rust-analyzer
-	uv tool install ruff
+	uv tool install --upgrade ruff
 	npm install -g pyright
-	@echo "✅ Servers installed. Ensure go/cargo/uv/npm bin dirs are on PATH;"
-	@echo "   clangd comes from the Xcode Command Line Tools."
+	@echo "✅ Servers installed. Keep the Go, Cargo, uv and npm bin directories on PATH."
 
 # Format this config's Lua with stylua, which reads the repo-root .stylua.toml.
 # conform runs the same binary on save (formatters_by_ft.lua), so these agree.
@@ -155,9 +153,11 @@ test:
 	    "+lua if not vim.wait(120000, function() return vim.bo.filetype == 'checkhealth' end) then vim.cmd('cquit 1') end" \
 	    "+lua if vim.fn.writefile(vim.api.nvim_buf_get_lines(0, 0, -1, false), vim.env.NVIM_HEALTH_REPORT) ~= 0 then vim.cmd('cquit 1') end" "+qa!"; \
 	  grep -q '[[:alnum:]]' "$$report" || { echo "❌ Empty checkhealth report"; exit 1; }; \
-	  grep -nwE 'ERROR|WARNING' "$$report" | head -40; \
-	  if grep 'ERROR' "$$report" | grep -qv 'Graphics protocol'; then \
-	    echo "❌ checkhealth reported errors"; exit 1; fi
+	  awk '/ERROR Graphics protocol: not supported by this terminal\./ { \
+	        print "Graphics check skipped (headless). Use :checkhealth vim.health inside the terminal."; next } \
+	       /(^|[[:space:]])(ERROR|WARNING)([[:space:]]|$$)/ { print NR, $$0 } \
+	       /ERROR/ { failed=1 } \
+	       END { exit failed }' "$$report" || { echo "❌ checkhealth reported errors"; exit 1; }
 	@echo "✅ Smoke test complete (WARNINGs are usually optional)."
 
 # Create benchmark directory if it doesn't exist

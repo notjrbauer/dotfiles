@@ -12,7 +12,7 @@ script = profile / "site/pack/core/opt/atlas.nvim/bin/atlas-notes"
 if not script.is_file():
     sys.exit(f"Atlas notes CLI missing at {script}. Start Neovim to install Atlas.")
 
-if sys.argv[1:2] == ["add"]:
+if len(sys.argv) > 1 and sys.argv[1] in {"add", "update", "delete"}:
     # Atlas atomically replaces a whole document. Serialize CLI writers through
     # the read and rename so parallel review agents keep each other's notes.
     store = profile / "atlas"
