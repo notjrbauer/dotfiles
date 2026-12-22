@@ -1,4 +1,8 @@
 {
+  "editorMode": "vim",
+  "vimInsertModeRemaps": {
+    "jj": "<Esc>"
+  },
   "pluginConfigs": {
     "cc-plugin-agents-md@builtin": {
       "options": {

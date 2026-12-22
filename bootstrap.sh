@@ -6,7 +6,7 @@
 # Order matters:
 #   1. Xcode Command Line Tools   (git/cc — cloning usually triggered this already)
 #   2. Homebrew                   (installed if missing, arch-aware)
-#   3. brew bundle                (Brewfile; mas apps tolerated pre-App-Store-sign-in)
+#   3. brew bundle                (Brewfile, skips upgrades)
 #   4. ./install.sh               (symlinks; seeds ~/.gitconfig.*, ~/.zshenv.local)
 #   5. Node LTS via fnm           (nothing else installs an actual node)
 #   6. cargo tools                (tree-sitter CLI; brew's tree-sitter is lib-only)
@@ -16,7 +16,7 @@
 #  10. eng-mode                   (omp plugin, cloned to ~/eng-mode and linked)
 #
 # Idempotent: every step checks before it acts; safe to re-run after a partial
-# failure (e.g. sign into the App Store, then run it again).
+# failure. Fix the reported dependency and run it again.
 set -euo pipefail
 
 DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -227,7 +227,7 @@ fi
 echo ""
 echo "Done. Next steps:"
 echo "  exec zsh -l                         # new shell: starship, PATH, plugins"
-echo "  claude login                        # one-time Claude Code auth"
+echo "  claude auth login                   # one-time Claude Code auth"
 echo "  make macos                          # optional: macOS defaults (key repeat, Finder…)"
 echo "  open -a Hammerspoon                 # then grant Accessibility for window hotkeys"
 echo "  make -C .config/nvim servers        # optional: LSP servers (gopls, ruff, …)"

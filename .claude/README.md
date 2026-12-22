@@ -61,9 +61,9 @@ All of them shell out to small scripts so the JSON stays readable:
 ## Bootstrapping a fresh machine
 
 ```sh
-git clone <dotfiles> && cd dotfiles
+git clone https://github.com/notjrbauer/dotfiles.git && cd dotfiles
 ./install.sh          # link shared files and seed missing user settings
-claude login          # one-time auth (credentials stay local, untracked)
+claude auth login     # one-time auth with Claude Code installed
 ```
 
 Choose the model and plugins in Claude on that machine. Private marketplace

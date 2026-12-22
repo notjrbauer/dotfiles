@@ -277,7 +277,8 @@ link "$DOTFILES/.psqlrc"             "$HOME/.psqlrc"
 # under ~/dev got until someone noticed (git config --show-origin user.email).
 seed() {
   local path="$1" body="$2"
-  [ -f "$path" ] && return
+  # A broken link may point at an unmounted or temporarily absent local file.
+  if [ -e "$path" ] || [ -L "$path" ]; then return 0; fi
   printf '%s\n' "$body" > "$path"
   echo "seeded     $path"
 }
@@ -323,8 +324,10 @@ seed "$HOME/.zshenv.local" '# Machine-local shell env (untracked) — sourced by
 # livekit/nebula formula, which pulls release assets from a private repo via a
 # custom download strategy that raises if this is unset. Needs `repo` scope.
 # export HOMEBREW_GITHUB_API_TOKEN=ghp_xxx'
-chmod 600 "$HOME/.zshenv.local" \
-  || echo "warn: could not chmod 600 ~/.zshenv.local (owned by someone else?) — it holds tokens"
+if [ -f "$HOME/.zshenv.local" ] && [ ! -L "$HOME/.zshenv.local" ]; then
+  chmod 600 "$HOME/.zshenv.local" \
+    || echo "warn: could not chmod 600 ~/.zshenv.local (owned by someone else?) — it holds tokens"
+fi
 
 # --- Agent log drop -------------------------------------------------------
 # ~/.claude/CLAUDE.md and the tmux-panes skill both tell agents to tee long
@@ -350,6 +353,18 @@ if git -C "$DOTFILES" rev-parse --git-dir >/dev/null 2>&1; then
 else
   echo "skip: $DOTFILES is not a git checkout — hooks not wired"   # a tarball; set -e would have aborted here
 fi
+
+# --- Codex ---------------------------------------------------------------
+# The rest of config.toml is machine-local, including the trusted projects.
+(
+  umask 077
+  codex_home="${CODEX_HOME:-$HOME/.codex}"
+  if [ ! -L "$codex_home" ]; then
+    mkdir -p "$codex_home"
+    seed "$codex_home/config.toml" '[tui]
+vim_mode_default = true'
+  fi
+)
 
 # --- Claude Code ---------------------------------------------------------
 # Portable config only (see .claude/README.md). Runtime state — transcripts,

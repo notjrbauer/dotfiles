@@ -494,24 +494,21 @@ zle_highlight+=(paste:none)
 # fnm prepends a fresh per-shell multishell dir every time it runs and never
 # drops the parent's, so a nested shell (tmux pane -> ta -> reload -> claude)
 # accumulates one dead PATH entry per level. typeset -U cannot dedupe them —
-# each is a distinct string. Strip the inherited one before adding ours.
+# each is a distinct string. Keep the inherited path until fnm has set up ours.
 if (( $+commands[fnm] )); then
-  [[ -n $FNM_MULTISHELL_PATH ]] && path=(${path:#"$FNM_MULTISHELL_PATH/bin"})
-  eval "$(fnm env --use-on-cd --shell zsh)"
-  # fnm never removes the per-shell symlink it made (Schniz/fnm#1157, closed
-  # won't-fix) — 1,412 dead ones here against 2 live shells. Drop ours on exit,
-  # and once the prompt is up sweep the graveyard: the name starts with the pid
-  # of the shell that made it, and a dead pid is a dead shell.
-  _fnm_cleanup() { [[ -L $FNM_MULTISHELL_PATH ]] && command rm -f -- "$FNM_MULTISHELL_PATH" }
-  _fnm_sweep() {
-    local d
-    for d in ${FNM_MULTISHELL_PATH:h}/*(@N); do
-      kill -0 "${${d:t}%%_*}" 2>/dev/null || command rm -f -- "$d"
-    done
+  () {
+    local previous=$FNM_MULTISHELL_PATH init
+    # tmux and background jobs may still use this link after the shell exits.
+    # Let the OS manage its lifetime. The PID in the name belongs to fnm.
+    if [[ $OSTYPE == darwin* && -z $XDG_RUNTIME_DIR && -d $TMPDIR && -O $TMPDIR ]]; then
+      local -x XDG_RUNTIME_DIR=$TMPDIR
+    fi
+    init=$(fnm env --use-on-cd --shell zsh) || return
+    eval "$init" || return
+    if [[ -n $previous && $FNM_MULTISHELL_PATH != "$previous" && -L $FNM_MULTISHELL_PATH ]]; then
+      path=(${path:#"$previous/bin"})
+    fi
   }
-  autoload -Uz add-zsh-hook
-  add-zsh-hook zshexit _fnm_cleanup
-  _fnm_sweep   # a handful of entries once the exit hook is doing its job
 fi
 
 # direnv — per-directory env vars from .envrc.

@@ -12,8 +12,7 @@ case $(printf '%s' "$in" | jq -r '.source // ""') in startup|resume|fork) ;; *) 
 [ -z "$(printf '%s' "$in" | jq -r '.session_title // ""')" ] || exit 0
 cwd=$(printf '%s' "$in" | jq -r '.cwd // ""')
 [ -d "$cwd" ] || exit 0
-common=$(git -C "$cwd" rev-parse --git-common-dir 2>/dev/null) || exit 0
-case $common in /*) ;; *) common="$cwd/$common" ;; esac
+common=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0
 repo=$(basename "$(dirname "$common")")
 branch=$(git -C "$cwd" rev-parse --abbrev-ref HEAD 2>/dev/null)
 jq -nc --arg t "$repo@${branch:-detached}" \

@@ -17,6 +17,7 @@ tap "nats-io/nats-tools", trusted: { formula: "nats" }
 brew "awscli"
 brew "bat"
 brew "bun"      # eng-mode scripts and eng-github
+brew "chafa"
 brew "colima"
 brew "delve"
 brew "direnv"
@@ -34,6 +35,7 @@ brew "go"
 brew "golangci-lint"
 brew "gopls"
 brew "grep"
+brew "gum"
 brew "helmfile"
 brew "jq"
 brew "k9s"
@@ -59,8 +61,8 @@ brew "tmux", args: ["HEAD"]
 # and broke parser installs whenever node was mid-upgrade. This is the native
 # Rust binary — no node dependency.
 brew "tree-sitter-cli"
-brew "typescript-language-server"
 brew "uv"
+brew "typescript"
 brew "wget"
 brew "yarn"
 brew "zoxide"
@@ -78,6 +80,7 @@ cask "font-fira-code"
 cask "font-hack-nerd-font"
 cask "font-ioskeley-mono"
 cask "font-jetbrains-mono"
+cask "font-jetbrains-mono-nerd-font"
 # For GKE, add the SDK components on demand with
 # gcloud components install kubectl gke-gcloud-auth-plugin.
 cask "gcloud-cli"
