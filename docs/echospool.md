@@ -2,7 +2,8 @@
 
 EchoSpool lets Codex, Claude Code and interactive OMP consult an independently
 running agent over A2A. The sibling `../echospool` checkout owns the shared
-caller skill and Herdr launcher. Install their links from this checkout.
+caller skill and Herdr launcher. The section names below refer to
+`../echospool/README.md`. Install the links from this checkout.
 
 ```sh
 ./install.sh --echospool
@@ -30,13 +31,14 @@ lists selected paths and sizes locally. Only the send step uses Kafka and
 the model. The result returns to the requesting client.
 
 Ask for a scout when you want a path traced with file and line references.
-A separate scout before a review costs another model turn. See the
-[snapshot examples](../../echospool/README.md#review-files-or-trace-a-code-path).
+A separate scout before a review costs another model turn. For snapshot
+examples, see “Review files or trace a code path” in the EchoSpool README.
 The receiver stops after ten idle minutes. The next request or result lookup
 restarts it. An empty inbox roster is normal.
 
-On macOS, use the [observer installer](../../echospool/README.md#inspect-a-conversation)
-with `--text` to see retained messages at [the local dashboard](http://127.0.0.1:18082/).
+On macOS, follow “Inspect a conversation” in the EchoSpool README. Run the
+observer installer with `--text` to see retained messages at
+[the local dashboard](http://127.0.0.1:18082/).
 The login service saves metadata only. Use `--no-text` to hide live text.
 
 ## Find a peer by skill
@@ -59,7 +61,7 @@ and whether the service is running. Atlas and Nova are the default peer IDs.
 Atlas implements the built-in Go review. It receives the selected text, can
 ask for clarification and returns a review artifact. Keep the chosen origin,
 task ID and context ID when replying to a clarification.
-[Discovery and peer configuration](../../echospool/README.md#find-an-agent-by-what-it-can-do)
+For peer configuration, see “Find an agent by what it can do” in the EchoSpool README.
 
 ## Choose where new work belongs
 
@@ -79,7 +81,7 @@ To start Atlas from Herdr after Kafka is ready, run
 `ECHOSPOOL_OMP_LOGIN=1 ECHOSPOOL_MODEL=anthropic/claude-sonnet-4-6 herdr-echospool --review "$PWD" "$HOME/.local/state/echospool/atlas-review"`
 to use your existing OMP Anthropic login. You can also use the reviewer state path for
 its isolated login. The general Nova launcher uses the separate path shown
-below. The [EchoSpool guide](../../echospool/README.md#start-the-reviewer)
+below. “Start the reviewer” in the EchoSpool README
 covers plain terminal startup, returning clarification and reading the result.
 
 Build `echospool` and install the official `a2a` CLI separately. With Kafka
