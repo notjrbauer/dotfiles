@@ -138,9 +138,33 @@ binds none of these keys, so passing them through would only strand you.
 | `C-a m` | mark the pane for `swap-pane`/`join-pane` (stock tmux) |
 | `C-a - = ( )` | resize by 10 cells (up / down / left / right) — this shadows stock `(`/`)` = previous/next **client** (`switch-client -p/-n`; use `C-a S` or `C-a L` instead) and `-`/`=` = `delete-buffer`/`choose-buffer` (`C-a #` still lists buffers) |
 | `C-a Enter` | **scratch shell** — a popup shell in this pane's cwd; any key dismisses it once the shell exits |
+| `C-a P` | [Preview a copied file path](#file-previews) on the right. Close with `q`. |
 | `C-a G` | open the tuicr review picker in a floating pane rooted in the current checkout. Use `:wq` to save and exit. |
 | `C-a e` | **broadcast** — toggle typing into every pane of this window |
 | `C-a g` | **agent-log picker** — fzf over `~/.cache/agent-logs/`, newest first, Enter pages it in `less -R` |
+
+## File previews
+
+Click a file link in Codex to open the sidebar. Focus it and press `Ctrl+X`,
+then `z` to zoom. Repeat to restore the layout. Markdown links without a
+line number open in reading view.
+
+For an image or a more readable document, press `c` in the file sidebar to
+copy its path, then `Ctrl+A`, `Shift+P`. The popup covers the right side of
+the terminal until you press `q`. It also works with an absolute file path
+copied in tmux copy mode, including from Claude Code.
+
+The [preview script](../.config/tmux/tmux-preview) reads the latest tmux
+buffer. It uses Chafa for images, Gum for Markdown and jq for JSON. On
+macOS, `textutil` extracts HTML text without loading linked resources.
+Scroll with `j` and `k`, or search with `/`.
+
+WezTerm and Ghostty both support Kitty graphics. Check for `kittygraphics`
+in `tmux display-message -p '#{client_termfeatures}'`. The popup falls back
+to text cells on other clients. [Codex 0.179.0 limits its own tmux image
+previews](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/tui/src/terminal_capabilities/tmux.rs#L129-L162)
+to Ghostty and Kitty. Neovim can test graphics with `:checkhealth vim.health`
+in an interactive window. A headless process has no terminal to query.
 
 ## Agents
 
@@ -240,6 +264,11 @@ the config shells out to.
 | `C-a W` | write a snapshot now |
 | `C-a V` | revive every session in the snapshot that is not already open |
 
+If WezTerm starts a fresh `main` after a reboot, `C-a V` skips the saved
+`main` because that name is in use. Rename the fresh session with `C-a $`
+(for example, to `recovery`), press `C-a V`, then use `C-a S` to select the
+restored `main`. Avoid `C-a W` until you want to replace the saved layout.
+
 A snapshot records session names, window indexes and names, each window's layout
 string, and every pane's working directory. It deliberately does **not** record
 the commands that were running — that is how resurrect-style tools end up
@@ -257,11 +286,13 @@ Three things keep an autosave from destroying what you want back:
 
 - the snapshot file is **scoped to its tmux server**. Every tmux on this machine
   loads this config, so a throwaway `tmux -L scratch` would otherwise take over
-  your real snapshot. The default server writes `snapshot`; anything else writes
-  `snapshot.<socket>`, and a non-default server never autosaves at all.
-- it **refuses to record a server smaller than the file on disk** until that
-  server has been restored or explicitly saved. `C-a W` still writes whatever is
-  there, and re-arms the guard.
+  your real snapshot. The default server writes `snapshot`. Other servers only
+  save on request. A named server normally writes `snapshot.<name>`. Custom
+  socket paths and names that overlap with backup files use an encoded path.
+  Run `~/.config/tmux/tmux-snapshot path` inside tmux to see the exact file.
+- after a restart, autosave waits until the server has at least as many panes
+  as the snapshot. A partial restore keeps this check in place. Restoring
+  every pane or saving explicitly with `C-a W` allows later saves to shrink.
 - the previous snapshot is kept beside it as `snapshot.prev`.
 
 Window names are recorded only when you set them. A window still on

@@ -30,8 +30,19 @@ state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/tmux"
 # a plain shell, before anything is running), and the default server's file is
 # the right target there. `display-message -p` needs no attached client and
 # does not start a server, so this is safe to run unconditionally.
-sock=$(tmux display-message -p '#{socket_path}' 2>/dev/null || printf '')
-sock=${sock##*/}
+socket=$(tmux display-message -p '#{socket_path}' 2>/dev/null || printf '')
+sock=${socket##*/}
+socket_dir="${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)"
+# Reserve .prev and .tmp for rotation. An explicit -S socket outside the
+# normal directory can also be named "default", so use its whole path.
+case $sock in
+    '') ;;
+    prev | tmp | *.prev | *.tmp | path-*) sock=path- ;;
+    *) [ "${socket%/*}" -ef "$socket_dir" ] || sock=path- ;;
+esac
+if [ "$sock" = path- ]; then
+    sock="path-$(printf %s "$socket" | od -An -tx1 -v | tr -d ' \n')"
+fi
 case $sock in
     '' | default) snap="$state_dir/snapshot" ;;
     *)            snap="$state_dir/snapshot.$sock" ;;
@@ -67,6 +78,16 @@ tab=$(printf '\t')
 fmt=$(printf '#{session_name}\t#{window_index}\t#{?#{==:#{automatic-rename},1},~auto~,#{window_name}}\t#{window_layout}\t#{pane_index}\t#{pane_current_path}\t#{@claude_session}')
 
 save() {
+    # A scratch server must never autosave into the default server's file.
+    if [ "${1:-}" = auto ] && [ "$sock" != default ]; then return 0; fi
+
+    # Closing one session fires multiple hooks. Take the lock before reading
+    # panes so a delayed hook cannot overwrite a more recent snapshot.
+    [ -n "$sock" ] || return 1
+    tmux wait-for -L snapshot 2>/dev/null || return 1
+    trap 'tmux wait-for -U snapshot 2>/dev/null' EXIT
+    trap 'exit 1' INT TERM HUP
+
     # -f drops floating panes (prefix * upstream; unbound in .tmux.conf). They
     # are real panes, but on 3.7 one in a window appended a trailing <...>
     # section to #{window_layout} that select-layout rejected outright with
@@ -78,17 +99,14 @@ save() {
     # form that also records pane ids ("I":"%3"); select-layout accepts a
     # recorded string whose ids belong to a dead server (save, kill, restore
     # verified on a scratch -L server), so nothing is stripped here.
-    panes=$(tmux list-panes -a -f '#{!:#{pane_floating_flag}}' -F "$fmt" 2>/dev/null) || return 0
-    [ -n "$panes" ] || return 0
+    if ! panes=$(tmux list-panes -a -f '#{!:#{pane_floating_flag}}' -F "$fmt" 2>/dev/null) || [ -z "$panes" ]; then
+        [ "${1:-}" = auto ] && return 0
+        printf '%s\n' '[tmux] no panes to save' >&2
+        return 1
+    fi
 
+    arm=1
     if [ "${1:-}" = auto ]; then
-        # A scratch `-L` server shares this $HOME and loads this same conf. It
-        # writes its own scoped file above, never the real one, and it has no
-        # business autosaving at all. Note the polarity: an empty sock returns
-        # here too, which is the safe direction — skip the save rather than
-        # misfile it. Do not "fix" that to write.
-        [ "$sock" = default ] || return 0
-
         # A server that has just come back from nothing is one session, one
         # window, one pane. Never record that shape.
         [ "$(printf '%s\n' "$panes" | wc -l)" -le 1 ] && return 0
@@ -106,44 +124,31 @@ save() {
         # session after its repo directory, so `ta dotfiles` after a crash
         # reproduces a name the old snapshot already held and the guard falls
         # open on exactly the case it exists for.
-        if [ "$(tmux show -sv @snapshot-armed 2>/dev/null)" != 1 ]; then
-            if [ -f "$snap" ] &&
-               [ "$(printf '%s\n' "$panes" | wc -l)" -lt "$(wc -l < "$snap")" ]; then
-                return 0
-            fi
-            tmux set -s @snapshot-armed 1 2>/dev/null
+        if [ "$(tmux show -sv @snapshot-armed 2>/dev/null)" = 1 ]; then
+            arm=0
+        elif [ -f "$snap" ] &&
+             [ "$(printf '%s\n' "$panes" | wc -l)" -lt "$(wc -l < "$snap")" ]; then
+            return 0
         fi
     fi
 
-    # Nothing changed since the last write: leave the file, and more
-    # importantly leave .prev alone. Every hook in .tmux.conf fires this, and
-    # rotating a good snapshot into .prev on each one would make the backup as
-    # worthless as the thing it backs up.
-    if [ -f "$snap" ] && [ "$panes" = "$(cat "$snap")" ]; then
-        return 0
+    write_snapshot || return 1
+    # A failed write must leave the restart guard in place.
+    if [ "$arm" = 1 ]; then
+        tmux set -s @snapshot-armed 1 2>/dev/null
     fi
+}
 
+write_snapshot() {
     mkdir -p "$state_dir" || return 1
-
-    # An explicit save is you saying "this shape is the one", so it also
-    # re-arms a server the guard above had frozen.
-    [ "${1:-}" = auto ] || [ -z "$sock" ] || tmux set -s @snapshot-armed 1 2>/dev/null
-
-    # Closing one session fires both session-closed and window-unlinked, so
-    # two copies of this can reach the rotation at once and the cp is not
-    # atomic. wait-for is tmux's own channel mutex, and it is server-scoped —
-    # exactly the scope that matters. Skipped when there is no server to lock
-    # against, where there is also no concurrency to guard.
-    [ -n "$sock" ] && tmux wait-for -L snapshot 2>/dev/null
-    # Release on signal death too. An orphaned channel locks every later save,
-    # and client-detached's hook is un-backgrounded on purpose — it would hang
-    # the detach. Installed after the lock so it can never free another saver's.
-    trap 'tmux wait-for -U snapshot 2>/dev/null' EXIT INT TERM
-    [ -f "$snap" ] && cp "$snap" "$snap.prev"
-    printf '%s\n' "$panes" > "$snap.tmp" && mv "$snap.tmp" "$snap"
-    [ -n "$sock" ] && tmux wait-for -U snapshot 2>/dev/null
-    trap - EXIT INT TERM
-    return 0
+    [ ! -d "$snap" ] && [ ! -d "$snap.prev" ] || return 1
+    if [ -f "$snap" ]; then
+        previous=$(cat "$snap") || return 1
+        [ "$panes" != "$previous" ] || return 0
+        cp "$snap" "$snap.prev" || return 1
+    fi
+    printf '%s\n' "$panes" > "$snap.tmp" || return 1
+    mv "$snap.tmp" "$snap"
 }
 
 restore() {
@@ -161,11 +166,12 @@ restore() {
     sorted=$(mktemp) || return 1
     trap 'rm -f "$sorted"' EXIT INT TERM
     # session, then window index, then pane index — all numeric where it counts
-    sort -t"$tab" -k1,1 -k2,2n -k5,5n "$snap" > "$sorted"
+    sort -t"$tab" -k1,1 -k2,2n -k5,5n "$snap" > "$sorted" || return 1
 
-    made=0 skipped=0 new_session=0 skip_session=0
+    saved=$(awk 'END { print NR }' "$sorted") || return 1
+    restored=0 made=0 skipped=0 new_session=0 skip_session=0
     cur_s='' cur_w='' pending_win='' pending_layout='' last_pane='' sid=''
-    while IFS="$tab" read -r s wi wn layout pi cwd cid; do
+    while IFS="$tab" read -r s wi wn layout _pi cwd cid; do
         [ -n "$s" ] || continue
         [ -d "$cwd" ] || cwd=$HOME
         # Only a UUID is ever typed into a pane. The snapshot file is plain
@@ -247,14 +253,17 @@ restore() {
             # room left and fails, and the real layout only lands at the end.
             tmux select-layout -t "$pending_win" tiled >/dev/null 2>&1
         fi
+        restored=$((restored + 1))
     done < "$sorted"
     [ -n "$pending_win" ] && tmux select-layout -t "$pending_win" "$pending_layout" >/dev/null 2>&1
 
-    # A restore is the shape you want kept, so stop the arm guard in save()
-    # from freezing autosave on a server that has just been put back.
-    [ -z "$sock" ] || tmux set -s @snapshot-armed 1 2>/dev/null
+    # WezTerm can recreate an empty main before restore. If we skipped it
+    # or failed to create any pane, leave the restart guard in save() intact.
+    if [ -n "$sock" ] && [ "$restored" -gt 0 ] && [ "$restored" -eq "$saved" ]; then
+        tmux set -s @snapshot-armed 1 2>/dev/null
+    fi
 
-    tmux display-message "[tmux] restored $made session(s), skipped $skipped already open"
+    tmux display-message "[tmux] restored $restored/$saved panes in $made session(s), skipped $skipped already open"
 }
 
 case "${1:-}" in

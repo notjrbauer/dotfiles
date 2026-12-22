@@ -67,7 +67,7 @@ case "$state" in
         # so the toast names the job — "✳ Homebrew upgrade path issue" — with the
         # tmux location kept as a trailing locator to jump to (prefix w / :2).
         where=$(tmux display-message -p -t "$pane" '#{pane_title} (#{session_name}:#{window_index})' 2>/dev/null)
-        [ -w "$tty" ] && printf '\033Ptmux;\033\033]777;notify;claude;needs you in %s\007\033\\' "$where" > "$tty"
+        [ -w "$tty" ] && printf '\033Ptmux;\033\033]777;notify;claude;needs you in %s\007\033\134' "$where" > "$tty"
         play_alert
         ;;
     done)
@@ -77,7 +77,7 @@ case "$state" in
         # current window of a session you are NOT attached to was never
         # badged. "Staring at" is active AND its session has a client.
         [ "$(tmux display-message -p -t "$pane" '#{&&:#{window_active},#{session_attached}}' 2>/dev/null)" = 1 ] && exit 0
-        tmux set-option -w -t "$pane" @agent done 2>/dev/null
+        tmux set-option -w -t "$pane" @agent 'done' 2>/dev/null
         play_alert ;;
     *) printf 'usage: %s running|done|wait|clear\n' "${0##*/}" >&2; exit 2 ;;
 esac

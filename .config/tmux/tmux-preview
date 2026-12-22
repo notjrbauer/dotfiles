@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Preview a local file from the latest tmux copy. Never evaluate clipboard text.
+set -euo pipefail
+
+pause_preview() {
+  if [[ -t 0 ]]; then
+    IFS= read -rsn 1 || true
+  fi
+}
+
+file=$(tmux save-buffer - 2>/dev/null | head -c 4097 || true)
+if [[ $file != /* || $file == *[[:cntrl:]]* || ! -f $file || ! -r $file ]]; then
+  printf 'Copy an absolute file path in tmux first.\nIn the Codex file sidebar, press c.\n'
+  pause_preview
+  exit 1
+fi
+
+ext=$(printf '%s' "${file##*.}" | tr '[:upper:]' '[:lower:]')
+case $ext in
+  png|jpg|jpeg|gif|webp|bmp|tif|tiff|avif)
+    format=symbols
+    # Recent tmux handles Kitty itself, including in popups. Passthrough
+    # would bypass its placement and cleanup when the popup closes.
+    if [[ ,$(tmux display-message -p '#{client_termfeatures}'), == *,kittygraphics,* ]]; then
+      format=kitty
+    fi
+    chafa --format="$format" --passthrough=none --animate=off --scale=max -- "$file" ||
+      printf 'Could not display this image. Check that chafa is installed.\n'
+    pause_preview
+    exit
+    ;;
+esac
+
+plain_text() {
+  LC_ALL=C tr -d '\000-\010\013\014\016-\037\177'
+}
+
+render() {
+  case $ext in
+    md|markdown|mdx)
+      if command -v gum >/dev/null; then
+        CLICOLOR_FORCE=1 gum format --type markdown --theme dark --strip-ansi < "$file" && return
+      fi
+      ;;
+    json|jsonl|ndjson)
+      if command -v jq >/dev/null; then
+        jq -C . < "$file" 2>/dev/null && return
+      fi
+      ;;
+    html|htm)
+      # Read locally without loading linked resources or opening a browser.
+      if command -v textutil >/dev/null; then
+        textutil -format html -convert txt -noload -nostore -stdin -stdout < "$file" | plain_text && return
+      fi
+      ;;
+  esac
+  if command -v bat >/dev/null; then
+    plain_text < "$file" | bat --paging=never --style=plain --color=always --file-name="$file"
+  else
+    plain_text < "$file"
+  fi
+}
+
+# Even a one-line preview should stay up until the reader dismisses it.
+render | LESS='' LESSSECURE=1 less -R

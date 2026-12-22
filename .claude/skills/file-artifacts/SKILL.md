@@ -12,6 +12,11 @@ local version on macOS, give a browser command such as
 `open -a "Google Chrome" "/absolute/path/to/guide.html"`. Label an editable
 file link as source when the user wants to work on the HTML.
 
+When handing off a local file in Codex, link the absolute path. Omit line
+numbers on whole Markdown documents so the sidebar renders them. Include a
+line number when pointing to a specific passage in the source. A terminal
+text preview of HTML cannot verify the page’s layout or controls.
+
 Before reconciling hosted state, migrating an editable tracker or publishing,
 read the [hosted-state procedure](references/hosted-state.md). Publication
 requires authorization for the destination.

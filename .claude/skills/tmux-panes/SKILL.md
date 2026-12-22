@@ -85,10 +85,9 @@ tmux new-window -d -n <job> -c /abs/dir -P -F '#{pane_id}' \
   'sh -c "<cmd> 2>&1 | tee ~/.cache/agent-logs/<job>.log"'
 ```
 
-Poll until the pane is gone (`tmux list-panes -a -F '#{pane_id}' | grep -q %7`),
-then read the **log**, not the capture — the pane dies with the command and the
-capture is bounded by the pane height. Report the summary and the log path; do
-not paste the body into the transcript.
+Check the exact pane ID with `tmux list-panes -a -F '#{pane_id}' | grep -Fxq '%7'`.
+When the pane disappears, read the **log**. The pane's output disappears with
+it. Report the summary and log path.
 
 ## Page it right now — a popup
 
@@ -122,6 +121,10 @@ to run something you need the result of. Use a window for that.
 
 The user also has `prefix g`, an fzf popup over `~/.cache/agent-logs/`, so naming
 the log well is the handoff.
+
+For a saved file, give the user a link to its absolute path. In Codex they
+can press `c` in the file sidebar, then `prefix P` for a right-side preview
+and `q` to close. Leave the user's copy buffer and pane layout alone.
 
 ## Read it back with `capture-pane -p`
 
