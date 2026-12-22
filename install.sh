@@ -186,6 +186,9 @@ link_echospool() {
     link "$source/skills/echospool" "$skills_root/echospool"
   done
   link "$source/scripts/herdr-echospool" "$HOME/.local/bin/herdr-echospool"
+  if [ -x "$source/scripts/echospool-snapshot" ]; then
+    link "$source/scripts/echospool-snapshot" "$HOME/.local/bin/echospool-snapshot"
+  fi
 }
 
 link_review_tools() {

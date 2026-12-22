@@ -14,6 +14,31 @@ and `~/.claude/skills/echospool` for Claude Code. The launcher is linked at
 `~/.local/bin/herdr-echospool`. Existing real files and foreign symlinks receive
 the installer's normal backup treatment. Rerunning keeps existing correct links.
 
+## Review selected files
+
+Install the command-line tools from the sibling checkout. Keep Kafka running.
+
+```sh
+(cd ../echospool && GOBIN="$HOME/.local/bin" go install ./cmd/echospool ./cmd/echospool-demand)
+echospool-demand status
+```
+
+Ask “Use EchoSpool with Fable 5.2 to review this repo.” The caller selects
+relevant changes and tests and requests one review. The installer also links
+`echospool-snapshot` for a bounded set of source files. Its default preview
+lists selected paths and sizes locally. Only the send step uses Kafka and
+the model. The result returns to the requesting client.
+
+Ask for a scout when you want a path traced with file and line references.
+A separate scout before a review costs another model turn. See the
+[snapshot examples](../../echospool/README.md#review-files-or-trace-a-code-path).
+The receiver stops after ten idle minutes. The next request or result lookup
+restarts it. An empty inbox roster is normal.
+
+On macOS, use the [observer installer](../../echospool/README.md#inspect-a-conversation)
+with `--text` to see retained messages at [the local dashboard](http://127.0.0.1:18082/).
+The login service saves metadata only. Use `--no-text` to hide live text.
+
 ## Find a peer by skill
 
 Ask “Use EchoSpool to find a Go reviewer for this diff and its tests. Verify

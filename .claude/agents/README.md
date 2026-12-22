@@ -13,7 +13,7 @@ of landing in a public repo.
 | Find where a dotfile belongs or test a change in this repo | [Repository conventions](../../AGENTS.md) cover placement and installation. [verify-project](../../.agents/skills/verify-project/SKILL.md) lists the checks for each kind of change. |
 | Change a personal workflow shared across repos | [Personal skills](../skills/). OMP also reads `~/.claude/skills`. Selected skills, such as `file-artifacts`, have an additional link in `~/.agents/skills`. |
 | Change a reviewer's instructions or OMP tool access | Edit the brief in this directory for review behavior. Edit the [OMP adapter](../../.omp/agent/agents/README.md) for OMP tools and model selection. |
-| Ask EchoSpool for an independent Go review | The sibling checkout owns the caller skill and launcher. The caller finds a running peer by the capability `go-diff-review`. [EchoSpool guide](../../docs/echospool.md#find-a-peer-by-skill) |
+| Review selected files or trace a code path with EchoSpool | The shared caller starts a reviewer on demand. [Review and scout workflows](../../docs/echospool.md#review-selected-files) |
 
 ## Choosing a rule, skill or subagent
 
@@ -113,6 +113,13 @@ Codex reads the links in `~/.agents/skills`. Claude and OMP read the ones in
 `~/.claude/skills`. Remove a selection link and rerun the command to retire
 it. Existing independent installs stay in place. The full install and
 `--ai-workflow` also refresh these links.
+
+For a larger team library, keep the pinned source, local adaptations and
+catalog in the private source directory. Use a short catalog skill to find
+specialist commands. Keep broad, destructive or publishing workflows manual
+with `disable-model-invocation: true` and the corresponding Codex policy in
+`agents/openai.yaml`. Check for an existing plugin or independent skill first.
+Keep its name and local edits. Installing instructions grants no tool access.
 
 ## Writing in Claude, Codex and OMP
 
