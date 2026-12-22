@@ -64,11 +64,13 @@ running, start the launcher from a Herdr pane:
 herdr-echospool /absolute/synthetic-workspace /absolute/echospool-state
 ```
 
-It creates a separate workspace with OMP, gateway and observer panes. It does
+It creates a separate workspace for OMP and its gateway. Herdr reuses a
+caught-up all-peer EchoSpool observer on the same broker. When the requested
+port is free, it starts an observer in a third pane. The launcher does
 not install plugins, enable unrestricted execution or change global prompts.
 Ask Codex or Claude Code to use the EchoSpool skill for the same standard A2A
 call. Supply only the synthetic question or the project context explicitly
-chosen for the recipient. The local dashboard shows message text by default.
+chosen for the recipient. A shared dashboard keeps its preview setting.
 Set `ECHOSPOOL_OBSERVER_TEXT=0` when launching Herdr for a metadata-only view.
 Select a conversation to follow its turns, or choose **Needs attention** to
 find a late reply or routing problem. **Kafka trace** shows the underlying

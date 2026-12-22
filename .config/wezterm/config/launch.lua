@@ -12,17 +12,7 @@ for _, candidate in ipairs({ '/opt/homebrew/bin/zsh', '/usr/local/bin/zsh' }) do
   end
 end
 
--- Start every window inside tmux. `new-session -A -s main` attaches to "main"
--- if it exists and creates it otherwise, so closing the last WezTerm window
--- never loses the session -- reopening reattaches to the same one.
---
--- tmux is deliberately not exec'd: exec would replace the shell, so `tmux
--- detach` would leave nothing running and take the window down with it.
--- Falling through to an exec'd login shell means detach lands at a prompt.
---
--- Resolved the same defensive way as zsh above: if tmux isn't installed yet
--- (first boot, before brew bundle), fall back to a plain login shell instead
--- of spawning windows that die immediately.
+-- A normal app launch reconnects to main. New tabs and panes use the login shell.
 local tmux
 for _, candidate in ipairs({ '/opt/homebrew/bin/tmux', '/usr/local/bin/tmux' }) do
   local f = io.open(candidate, 'r')
@@ -33,11 +23,17 @@ for _, candidate in ipairs({ '/opt/homebrew/bin/tmux', '/usr/local/bin/tmux' }) 
   end
 end
 
-local prog = { zsh, '-l' }
+local config = { default_prog = { zsh, '-l' } }
 if tmux then
-  prog = { zsh, '-l', '-c', string.format('%q new-session -A -s main; exec %q -l', tmux, zsh) }
+  -- Detaching from the startup session leaves a shell in that tab.
+  config.default_gui_startup_args = {
+    'start',
+    '--',
+    zsh,
+    '-l',
+    '-c',
+    string.format('%q new-session -A -s main; exec %q -l', tmux, zsh),
+  }
 end
 
-return {
-  default_prog = prog,
-}
+return config

@@ -5,6 +5,7 @@
 # it is moved aside to <path>.bak.<timestamp> before the symlink is created.
 # --omp-agents links only the OMP reviewer definitions.
 # --billing-knowledge links only skills from the existing private knowledge source.
+# --private-skills shares hand-picked local skills across Claude, Codex and OMP.
 # --ai-workflow links the shared workflow skills and OMP reviewers.
 # --review-tools links Atlas notes, the tuicr and Herdr settings and the review skill.
 # --echospool links the sibling EchoSpool skill and launcher on demand.
@@ -143,8 +144,8 @@ link_omp_skill_sources() {
   done
 }
 
-link_shared_livekit_skills() {
-  local source="$HOME/.omp/skill-sources/livekit" shared="$HOME/.agents/skills" entry skill
+link_optional_skills() {
+  local source="$1" shared="$2" entry skill
   [ ! -L "$shared" ] || return 0
   for entry in "$shared"/*; do
     [ -L "$entry" ] || continue
@@ -160,6 +161,13 @@ link_shared_livekit_skills() {
     if [ -e "$entry" ] || [ -L "$entry" ]; then continue; fi
     link "$skill" "$entry"
   done
+}
+
+link_private_skills() {
+  local source="$HOME/.local/share/private-skills"
+  # OMP already reads Claude's skills directory.
+  link_optional_skills "$source" "$HOME/.claude/skills"
+  link_optional_skills "$source" "$HOME/.agents/skills"
 }
 
 link_echospool() {
@@ -205,7 +213,8 @@ link_ai_workflow() {
   local skills_root
   link_billing_knowledge
   link_omp_skill_sources
-  link_shared_livekit_skills
+  link_optional_skills "$HOME/.omp/skill-sources/livekit" "$HOME/.agents/skills"
+  link_private_skills
   link_children "$DOTFILES/.omp/agent/agents" "$HOME/.omp/agent/agents"
   link "$DOTFILES/.omp/agent/extensions/progress-headings.ts" "$HOME/.omp/agent/extensions/progress-headings.ts"
   for skills_root in "$HOME/.claude/skills" "$HOME/.agents/skills"; do
@@ -222,11 +231,12 @@ if [ "$#" -gt 0 ]; then
       --echospool) link_echospool; exit 0 ;;
       --omp-agents) link_children "$DOTFILES/.omp/agent/agents" "$HOME/.omp/agent/agents"; exit 0 ;;
       --billing-knowledge) link_billing_knowledge; exit 0 ;;
+      --private-skills) link_private_skills; exit 0 ;;
       --ai-workflow) link_ai_workflow; exit 0 ;;
       --review-tools) link_review_tools; exit 0 ;;
     esac
   fi
-  echo "Usage: $0 [--omp-agents | --billing-knowledge | --ai-workflow | --review-tools | --echospool]" >&2
+  echo "Usage: $0 [--omp-agents | --billing-knowledge | --private-skills | --ai-workflow | --review-tools | --echospool]" >&2
   exit 2
 fi
 

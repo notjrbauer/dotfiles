@@ -2,6 +2,8 @@
 
 Apply everywhere; a project's own `AGENTS.md` / `CLAUDE.md` wins on conflict.
 
+When starting work under `~/dev`, load `~/dev/CLAUDE.md` when it exists and applies to the target checkout. When work moves to another checkout or linked worktree, read its applicable `AGENTS.md` or `CLAUDE.md` before using it. Reuse instructions already in context. Personal projects follow their own scope.
+
 ## Ethos
 
 - **No clock, no shortcuts.** Correct & slow beats shoddy & fast.
@@ -61,9 +63,9 @@ Approval for one action is **not** standing approval for the next. Re-ask.
 - **Temp files go to a scratch dir**, never the repo. Agent logs and command
   output go under `~/.cache/agent-logs/` — `prefix g` pages them in a popup.
 
-## Notion and Linear lookups
+## Slack, Notion, and Linear lookups
 
-Use Claude Code for authorized Notion and Linear reads unless the user chooses another client. In Claude, use its connector directly. From Codex or OMP, send a focused lookup to `claude -p` with the issue ID, page URL, or necessary search terms. Ask for the source link and the lines or fields that answer the question. Keep private notes out of the request.
+Use Claude Code by default for approved Slack, Notion, and Linear reads unless the user chooses another client. In Claude Code, use the authenticated connector for the requested service. From Codex or OMP, send a focused lookup to `claude -p` with the Slack thread permalink, Notion page URL, Linear issue ID, or necessary search terms. Ask for the source link and the lines or fields that answer the question. Keep private notes out of the request.
 
 A headless lookup can pass the exact read operation with `--allowedTools`, such as `mcp__notion__notion-fetch` for a page URL or `mcp__linear-server__get_issue` for an issue ID.
 

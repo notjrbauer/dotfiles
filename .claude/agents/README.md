@@ -96,6 +96,24 @@ Run `./install.sh --ai-workflow` after a plugin install,
 upgrade or removal to refresh those links. The installer preserves independent
 skill directories and links managed by other tools.
 
+## Sharing private skills
+
+Keep private plugins outside this checkout. Link each reviewed skill directory
+into `~/.local/share/private-skills/` and run `./install.sh --private-skills`.
+For a plugin, keep its manifest beside `skills/` and use the full command
+name for the link so Claude recognizes the alias.
+
+```sh
+mkdir -p ~/.local/share/private-skills
+ln -s "$HOME/path/to/team/skills/example" ~/.local/share/private-skills/team:example
+./install.sh --private-skills
+```
+
+Codex reads the links in `~/.agents/skills`. Claude and OMP read the ones in
+`~/.claude/skills`. Remove a selection link and rerun the command to retire
+it. Existing independent installs stay in place. The full install and
+`--ai-workflow` also refresh these links.
+
 ## Writing in Claude, Codex and OMP
 
 Everyday replies lead with the answer and keep related details together. Plain
