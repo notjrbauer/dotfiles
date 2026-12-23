@@ -7,15 +7,15 @@
 #     channel : nightly (default) | stable
 #
 # Env overrides:
-#   NVIM_PREFIX    install root            (default: ~/.local/nvim-<channel>)
-#   NVIM_BIN_LINK  symlink to create       (default: ~/.local/bin/nvim)
+#   NVIM_PREFIX    dedicated install dir   (default: ~/.local/nvim-<channel>)
+#   NVIM_BIN_LINK  symlink to create       (default: ~/.local/bin/nvim or nvim-stable)
 #
 # ~/.local/bin needs no sudo and .zprofile puts it AHEAD of the brew prefix,
 # so this nvim wins over any brew-installed stable one.
 #
-# Safe to re-run: the prefix is replaced atomically-ish (staged, then swapped)
-# and the symlink is refreshed in place.
+# Stage and verify the release beside the current install before swapping it.
 set -euo pipefail
+unset CDPATH
 
 CHANNEL="${1:-nightly}"
 case "$CHANNEL" in
@@ -27,7 +27,44 @@ case "$CHANNEL" in
 esac
 
 PREFIX="${NVIM_PREFIX:-$HOME/.local/nvim-$CHANNEL}"
-BIN_LINK="${NVIM_BIN_LINK:-$HOME/.local/bin/nvim}"
+if [[ $CHANNEL == nightly ]]; then
+  BIN_LINK="${NVIM_BIN_LINK:-$HOME/.local/bin/nvim}"
+else
+  BIN_LINK="${NVIM_BIN_LINK:-$HOME/.local/bin/nvim-stable}"
+fi
+PREFIX="${PREFIX%/}"
+if [[ $CHANNEL == stable && ( $PREFIX == "$HOME/.local/nvim-nightly" ||
+      $PREFIX -ef "$HOME/.local/nvim-nightly" || $BIN_LINK == "$HOME/.local/bin/nvim" ) ]]; then
+  echo "error: stable needs a separate prefix and link from nightly" >&2
+  exit 1
+fi
+if [[ $PREFIX != /* || -L $PREFIX || -d $BIN_LINK ||
+      $BIN_LINK == "$PREFIX" || $BIN_LINK == "$PREFIX"/* ]]; then
+  echo "error: choose an absolute, dedicated install directory and a link outside it" >&2
+  exit 1
+fi
+if [[ -e $PREFIX && ! -f $PREFIX/.dotfiles-nvim ]]; then
+  # Older installations predate the marker. Recognize only the dedicated
+  # default location, never a shared prefix like ~/.local or /usr/local.
+  error="error: refusing to replace unmanaged prefix $PREFIX"
+  if [[ ! -x $PREFIX/bin/nvim || ! -d $PREFIX/share/nvim/runtime ]]; then
+    echo "$error. Choose a new NVIM_PREFIX." >&2
+    exit 1
+  elif [[ $PREFIX != "$HOME/.local/nvim-$CHANNEL" ]]; then
+    echo "$error. An upgrade replaces the entire directory." >&2
+    printf 'Only for a dedicated older Neovim install, run the following and retry.\n  touch %q\n' "$PREFIX/.dotfiles-nvim" >&2
+    exit 1
+  fi
+fi
+if [[ -L $BIN_LINK ]]; then
+  case "$CHANNEL:$(readlink "$BIN_LINK")" in
+    *:"$PREFIX/bin/nvim"|*:"$HOME/.local/nvim-stable/bin/nvim"|nightly:"$HOME/.local/nvim-nightly/bin/nvim") ;;
+    *) echo "error: refusing to replace unrelated symlink $BIN_LINK" >&2; exit 1 ;;
+  esac
+elif [[ -e $BIN_LINK ]]; then
+  echo "error: refusing to replace existing file $BIN_LINK" >&2
+  exit 1
+fi
 
 # --- Resolve the release asset for this OS/arch --------------------------
 os="$(uname -s)"
@@ -52,8 +89,25 @@ echo "==> prefix  : $PREFIX"
 echo "==> symlink : $BIN_LINK"
 
 # --- Download ------------------------------------------------------------
-tmp="$(mktemp -d "${TMPDIR:-/tmp}/nvim-nightly.XXXXXX")"
-trap 'rm -rf "$tmp"' EXIT
+parent=$(dirname "$PREFIX")
+mkdir -p "$parent"
+tmp="$(mktemp -d "$parent/.nvim-install.XXXXXX")"
+installed=0
+link_stage=""
+cleanup() {
+  if [[ -n $link_stage ]]; then
+    $maybe_sudo rm -f "$link_stage/nvim" || true
+    $maybe_sudo rmdir "$link_stage" || true
+  fi
+  if [[ $installed == 0 && -d $tmp/previous ]]; then
+    if [[ -e $PREFIX || -L $PREFIX ]] || ! mv "$tmp/previous" "$PREFIX"; then
+      echo "Previous install retained in $tmp/previous" >&2
+      return
+    fi
+  fi
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
 tarball="$tmp/$asset"
 
 echo "==> downloading $url"
@@ -74,35 +128,52 @@ mkdir -p "$stage"
 # The tarball's single top-level dir is stripped so bin/ lib/ share/ land flat.
 tar -xzf "$tarball" --strip-components=1 -C "$stage"
 
-if [ ! -x "$stage/bin/nvim" ]; then
-  echo "error: extracted archive has no bin/nvim" >&2
+if [[ ! -x $stage/bin/nvim || ! -d $stage/share/nvim/runtime ]]; then
+  echo "error: extracted archive is missing bin/nvim or its runtime" >&2
   exit 1
 fi
 
 # Best-effort: clear the quarantine xattr so the unsigned nightly runs cleanly.
 xattr -dr com.apple.quarantine "$stage" 2>/dev/null || true
 
-mkdir -p "$(dirname "$PREFIX")"
-rm -rf "$PREFIX"
-mv "$stage" "$PREFIX"
+version=$("$stage/bin/nvim" --version)
+touch "$stage/.dotfiles-nvim"
 
 # --- Symlink onto PATH (sudo only if the target dir is not writable) -----
 link_dir="$(dirname "$BIN_LINK")"
 maybe_sudo=""
-if [ ! -d "$link_dir" ]; then
-  if mkdir -p "$link_dir" 2>/dev/null; then :; else maybe_sudo="sudo"; fi
-fi
-if [ -n "$maybe_sudo" ] || { [ -e "$link_dir" ] && [ ! -w "$link_dir" ]; }; then
-  maybe_sudo="sudo"
+if ! mkdir -p "$link_dir" 2>/dev/null || [[ ! -w $link_dir ]]; then
   echo "==> $link_dir is not writable; using sudo for the symlink"
+  maybe_sudo=sudo
+  sudo mkdir -p "$link_dir"
 fi
-$maybe_sudo mkdir -p "$link_dir"
-$maybe_sudo ln -sfn "$PREFIX/bin/nvim" "$BIN_LINK"
+# Check physical paths too. A symlink or .. in the link directory can hide
+# an overlap with the release directory we're about to replace.
+physical_prefix=$(cd -P "$parent" && pwd -P)/${PREFIX##*/}
+physical_dir=$(cd -P "$link_dir" && pwd -P)
+if [[ $physical_dir/ == "$physical_prefix/"* || $physical_dir/${BIN_LINK##*/} == "$physical_prefix" ]]; then
+  echo "error: choose a symlink outside the install directory" >&2
+  exit 1
+fi
+
+# ln -sf may unlink the old entry before failing. Stage its replacement on
+# the same filesystem so the final rename leaves the old link intact on error.
+link_stage=$($maybe_sudo mktemp -d "$link_dir/.nvim-link.XXXXXX")
+$maybe_sudo ln -s "$PREFIX/bin/nvim" "$link_stage/nvim"
+if [[ -d $PREFIX ]]; then
+  mv "$PREFIX" "$tmp/previous"
+fi
+mv "$stage" "$PREFIX"
+if ! $maybe_sudo mv -f "$link_stage/nvim" "$BIN_LINK"; then
+  mv "$PREFIX" "$stage"
+  exit 1
+fi
+installed=1
 
 # --- Verify --------------------------------------------------------------
 echo "==> linked  $BIN_LINK -> $PREFIX/bin/nvim"
 echo "==> version:"
-"$PREFIX/bin/nvim" --version | head -3
+printf '%s\n' "$version" | sed -n '1,3p'
 
 if ! command -v nvim >/dev/null 2>&1; then
   echo ""
