@@ -38,7 +38,17 @@ export FZF_DEFAULT_OPTS="
 "
 
 export FZF_CTRL_T_OPTS="--walker-skip .git,node_modules,target --preview 'bat -n --color=always {}' --bind 'ctrl-/:change-preview-window(down|hidden|)'"
-export FZF_CTRL_R_OPTS="--bind 'ctrl-y:execute-silent(echo -n {2..} | pbcopy)+abort' --header 'Press CTRL-Y to copy command into clipboard'"
+if (( ! ${+FZF_CTRL_R_OPTS} )); then
+  () {
+    local copy
+    if (( $+commands[pbcopy] )); then copy=pbcopy
+    elif [[ -n $WAYLAND_DISPLAY ]] && (( $+commands[wl-copy] )); then copy=wl-copy
+    elif [[ -n $DISPLAY ]] && (( $+commands[xclip] )); then copy='xclip -selection clipboard'
+    else return 0
+    fi
+    export FZF_CTRL_R_OPTS="--bind 'ctrl-y:execute-silent(printf %s {2..} | $copy)+abort' --header 'Press CTRL-Y to copy command into clipboard'"
+  }
+fi
 
 # ================================
 # ✅ Completions
@@ -48,44 +58,28 @@ export FZF_CTRL_R_OPTS="--bind 'ctrl-y:execute-silent(echo -n {2..} | pbcopy)+ab
 # usable form — _cargo (rustup), _uv, _golang (zsh's own _go completes gccgo,
 # not go). bootstrap.sh writes them; the dir-mtime probe below sees new ones.
 fpath=("${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions"(N) $fpath)
+fpath+=("${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins/fast-syntax-highlighting"(N/))
 [[ -d "$HOME/.docker/completions" ]] && fpath=("$HOME/.docker/completions" $fpath)
 
-# Run the full fpath security check at most once a day; otherwise skip it with
-# -C (the slowest part of compinit) — measured ~12ms vs ~3ms here. Clause 1
-# catches a missing dump: (#qN.mh+24) can't, since N drops a nonexistent file.
-#
-# The third clause is what makes a *newly installed* completion show up today
-# rather than whenever the 24h window happens to lapse: -C reuses the dump
-# verbatim and never rescans $fpath, so `brew install foo` that links a new
-# _foo went unnoticed for up to a day. Linking into a directory bumps that
-# directory's mtime, so "any $fpath dir newer than the dump" is exactly the
-# signal. ${^fpath} expands per entry; (#qN/e[…]) keeps dirs passing the test,
-# and N means a missing entry is skipped instead of erroring. ~0.04ms for 5
-# entries — far less than the -C it protects. Wrapped in an anonymous function
-# so the $REPLY that e[…] sets stays out of the global namespace.
-#
-# EXTENDED_GLOB is required, not cosmetic: inside [[ … ]] a bare trailing
-# (N.mh+24) is NOT expanded — it stays a literal non-empty string and the test
-# is silently always true. Only (#q…) forces globbing there. It is LOCAL to the
-# probe: set globally it makes `^` a glob operator at the prompt, and
-# `git show HEAD^` fails with "no matches found: HEAD^".
+# Check completion directories on changes and at least once a day. Keep
+# extendedglob local so `git show HEAD^` still works at the prompt.
 autoload -Uz compinit
-if () { setopt localoptions extendedglob; local REPLY
-        [[ ! -f "$ZCOMPDUMP_PATH" || -n $ZCOMPDUMP_PATH(#qN.mh+24) \
-           || -n ${^fpath}(#qN/e['[[ $REPLY -nt $ZCOMPDUMP_PATH ]]']) ]]
-      }; then
-  compinit -d "$ZCOMPDUMP_PATH"
-  # compinit only REWRITES the dump when the completion-file count (or the zsh
-  # version) changed, so a 24h lapse — or a dir mtime bumped by an in-place
-  # relink — leaves the dump's own mtime untouched. Without this stamp the test
-  # above stays true on every later shell and -C is never taken again.
-  touch "$ZCOMPDUMP_PATH"
-else
-  compinit -C -d "$ZCOMPDUMP_PATH"
-fi
+() {
+  setopt localoptions extendedglob
+  local REPLY
+  if [[ ! -f $ZCOMPDUMP_PATH || -n ${^fpath}(#qN/e['[[ $REPLY -nt $ZCOMPDUMP_PATH ]]']) ]]; then
+    # Replacing one completion with another leaves the file count unchanged.
+    # -D forces a fresh scan. Save it only after the security check succeeds.
+    compinit -d "$ZCOMPDUMP_PATH" -D && compdump
+  elif [[ -n $ZCOMPDUMP_PATH(#qN.mh+24) ]]; then
+    compinit -d "$ZCOMPDUMP_PATH" && touch "$ZCOMPDUMP_PATH"
+  else
+    compinit -C -d "$ZCOMPDUMP_PATH"
+  fi
+}
 # Compiled dump loads in 4ms vs 10ms for the text one. Recompiled inline only
 # when stale — a few ms, on the shells right after a compinit rebuild.
-[[ "$ZCOMPDUMP_PATH.zwc" -nt "$ZCOMPDUMP_PATH" ]] || zcompile "$ZCOMPDUMP_PATH"
+[[ ! -f $ZCOMPDUMP_PATH || "$ZCOMPDUMP_PATH.zwc" -nt "$ZCOMPDUMP_PATH" ]] || zcompile "$ZCOMPDUMP_PATH"
 
 zstyle ':completion:*' matcher-list 'm:{[:lower:][:upper:]-_}={[:upper:][:lower:]_-}' 'r:|=*' 'l:|=* r:|=*'
 zstyle ':completion:*' use-cache true
@@ -94,7 +88,7 @@ zstyle ':completion:*' rehash true
 zstyle ':completion:*' menu select
 # Empty when LS_COLORS is unset (eza does not set it) — that selects zsh's own
 # default colours rather than none at all.
-zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS:-}
+zstyle ':completion:*' list-colors "${(@s.:.)LS_COLORS:-}"
 
 # gcloud completion. The SDK's bin directory is on PATH from .zprofile.
 # Load AFTER compinit — the script runs its own
@@ -105,6 +99,10 @@ zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS:-}
 _gcloud_inc="${HOMEBREW_PREFIX:-/opt/homebrew}/share/google-cloud-sdk/completion.zsh.inc"
 [[ -f "$_gcloud_inc" ]] && source "$_gcloud_inc"
 unset _gcloud_inc
+
+if [[ -s "$HOME/.bun/_bun" ]]; then
+  source "$HOME/.bun/_bun"
+fi
 
 # zoxide — AFTER compinit for the same reason gcloud is: its init ends with
 # `[[ ${+functions[compdef]} -ne 0 ]] && compdef __zoxide_z_complete j`, so run
@@ -230,7 +228,7 @@ alias gl='git log --oneline -20'
 
 # dir-stack navigation (pairs with AUTO_PUSHD): `d` lists, 1-9 jump
 alias d='dirs -v'
-for i in {1..9}; do alias "$i"="cd +$i"; done
+() { local i; for i in {1..9}; do alias "$i"="cd +$i"; done }
 
 # small utilities
 mkcd() { mkdir -p -- "$1" && cd -- "$1"; }
@@ -304,7 +302,7 @@ if (( $+commands[tmux] )); then
     local base=$1 root
     if [[ -z $base ]]; then
       root=$(git rev-parse --git-common-dir 2>/dev/null) &&
-        base=$(cd -- "$root/.." 2>/dev/null && pwd)
+        base=$(cd -q -- "$root/.." 2>/dev/null && pwd)
       [[ -n $base ]] || base=$PWD
     fi
     local name="${${base:t}//[.:]/_}"
@@ -412,7 +410,7 @@ if (( $+commands[tmux] )); then
       # linked worktree still names the MAIN repo. See ta's comment above.
       local root base
       root=$(git rev-parse --git-common-dir 2>/dev/null) &&
-        base=$(cd -- "$root/.." 2>/dev/null && pwd)
+        base=$(cd -q -- "$root/.." 2>/dev/null && pwd)
       targets=("${${base:-$PWD}:t}")
     fi
     for s in "${targets[@]}"; do
@@ -520,9 +518,8 @@ fi
 # ================================
 # 🎨 The two plugins
 # ================================
-# Cloned once, pinned to a commit, sourced — no manager. Their dirs go on
-# fpath so any completion they ship is visible (compinit has already run;
-# it sees them on the next dump rebuild). Highlighting is sourced LAST: it
+# Pins apply to fresh installs. Existing checkouts may have local edits.
+# The next shell picks up _fast-theme via fpath above. Highlighting is sourced last. It
 # wraps every zle widget, so anything bound after it is not coloured.
 # ~10ms together, not deferred — deferral needed a third plugin.
 ZSH_AUTOSUGGEST_MANUAL_REBIND=1          # skip per-prompt rebinding: nothing rebinds after startup
@@ -530,16 +527,22 @@ ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=8'
 _plugin() {  # _plugin owner/repo sha
   local dir="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins/${1:t}"
   if [[ ! -d $dir ]]; then
-    git clone -q --depth 1 "https://github.com/$1" "$dir" \
-      && git -C "$dir" fetch -q --depth 1 origin "$2" && git -C "$dir" checkout -q "$2" \
-      || { print -u2 "zshrc: could not fetch $1"; return }
+    # Publish only a complete checkout. A failed fetch must not let the
+    # next shell source the default branch instead of the pinned revision.
+    local tmp
+    command mkdir -p -- "${dir:h}" || return
+    tmp=$(command mktemp -d "${dir:h}/.plugin.XXXXXX") || return
+    local stage="$tmp/${1:t}"
+    git init -q "$stage" &&
+      git -C "$stage" remote add origin "https://github.com/$1" &&
+      git -C "$stage" fetch -q --depth 1 origin "$2" &&
+      git -C "$stage" checkout -q --detach "$2" &&
+      command mv "$stage" "${dir:h}/"
+    command rm -rf -- "$tmp"
+    [[ -d $dir ]] || { print -u2 "zshrc: could not fetch $1"; return 1 }
   fi
-  fpath+=("$dir")
   source "$dir/${1:t}.plugin.zsh"
 }
 _plugin zsh-users/zsh-autosuggestions        0e810e5afa27acbd074398eefbe28d13005dbc15
 _plugin zdharma-continuum/fast-syntax-highlighting cf318e06a9b7c9f2219d78f41b46fa6e06011fd9
 unfunction _plugin
-
-# bun completions
-[ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"

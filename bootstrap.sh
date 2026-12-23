@@ -9,15 +9,16 @@
 #   3. brew bundle                (Brewfile, skips upgrades)
 #   4. ./install.sh               (symlinks; seeds ~/.gitconfig.*, ~/.zshenv.local)
 #   5. Node LTS via fnm           (nothing else installs an actual node)
-#   6. cargo tools                (tree-sitter CLI; brew's tree-sitter is lib-only)
+#   6. tree-sitter CLI fallback and zsh completions
 #   7. Login shell                (brew zsh; macOS ships an older one at /bin/zsh)
-#   8. Neovim nightly             (init.lua targets 0.12+; brew stable may lag)
+#   8. Neovim nightly             (the supported build for init.lua)
 #   9. herdr + omp                (vendor install scripts; neither is in brew's core tap)
 #  10. eng-mode                   (omp plugin, cloned to ~/eng-mode and linked)
 #
 # Idempotent: every step checks before it acts; safe to re-run after a partial
 # failure. Fix the reported dependency and run it again.
 set -euo pipefail
+unset CDPATH
 
 DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
@@ -37,13 +38,23 @@ fi
 # --- 2. Homebrew -----------------------------------------------------------
 if [[ ! -x /opt/homebrew/bin/brew && ! -x /usr/local/bin/brew ]]; then
   echo "==> installing Homebrew…"
-  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+  installer=$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh) || {
+    echo "error: could not download the Homebrew installer" >&2
+    exit 1
+  }
+  /bin/bash -c "$installer"
+  unset installer
 fi
 if [[ -x /opt/homebrew/bin/brew ]]; then
-  eval "$(/opt/homebrew/bin/brew shellenv)"
+  brew_prefix=/opt/homebrew
+elif [[ -x /usr/local/bin/brew ]]; then
+  brew_prefix=/usr/local
 else
-  eval "$(/usr/local/bin/brew shellenv)"
+  echo "error: Homebrew installation did not produce a brew executable" >&2
+  exit 1
 fi
+brew_env=$("$brew_prefix/bin/brew" shellenv)
+eval "$brew_env"
 
 # --- 3. Packages -----------------------------------------------------------
 # Tap trust is declared in the Brewfile itself (`trusted:`), not with `brew
@@ -97,21 +108,18 @@ if command -v fnm >/dev/null 2>&1; then
   eval "$(fnm env)"   # node/npm for any later step in THIS script
 fi
 
-# --- 6. cargo tools --------------------------------------------------------
-# The `tree-sitter` brew formula ships only the C library (libtree-sitter,
-# headers, pkgconfig) — no binary. nvim-treesitter's main branch shells out to
-# the `tree-sitter` CLI, so build it from crates.io. --locked builds against the
-# crate's own Cargo.lock instead of resolving fresh deps. ~/.cargo/bin is already
-# on PATH via .config/zsh/.zprofile; prepend it here for the current script.
-if command -v cargo >/dev/null 2>&1; then
-  export PATH="$HOME/.cargo/bin:$PATH"
-  if ! command -v tree-sitter >/dev/null 2>&1; then
+# --- 6. Tree-sitter CLI ---------------------------------------------------
+# The Brewfile installs tree-sitter-cli. Fall back to cargo after a partial bundle.
+# Match .zprofile even before the first login. Prefer existing toolchains.
+export PATH="$HOME/.cargo/bin:$PATH:$brew_prefix/opt/rustup/bin"
+if ! command -v tree-sitter >/dev/null 2>&1; then
+  if command -v cargo >/dev/null 2>&1; then
     echo "==> cargo: installing tree-sitter-cli (compiles; takes a few minutes)…"
     cargo install --locked tree-sitter-cli \
       || echo "warn: tree-sitter-cli install failed — :TSInstall will not work"
+  else
+    echo "warn: tree-sitter missing — run brew install tree-sitter-cli"
   fi
-else
-  echo "warn: cargo not found — skipping tree-sitter-cli (is rustup installed?)"
 fi
 
 # --- 6b. zsh completions no package ships usably --------------------------
@@ -120,11 +128,23 @@ fi
 # — they are cheap and track the installed versions.
 comp="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions"
 mkdir -p "$comp"
-command -v rustup >/dev/null 2>&1 && rustup completions zsh cargo > "$comp/_cargo"
-command -v uv     >/dev/null 2>&1 && uv generate-shell-completion zsh > "$comp/_uv"
+write_completion() {
+  local name="$1" tmp
+  shift
+  command -v "$1" >/dev/null 2>&1 || return 0
+  # compinit scans _* files, including partial output left by interrupted runs.
+  tmp=$(mktemp "$comp/.$name.XXXXXX")
+  if "$@" > "$tmp" && [[ -s "$tmp" ]]; then
+    mv "$tmp" "$comp/_$name"
+  else
+    rm -f "$tmp"
+    echo "warn: could not generate $name completions"
+  fi
+}
+write_completion cargo rustup completions zsh cargo
+write_completion uv uv generate-shell-completion zsh
 if command -v go >/dev/null 2>&1 && [[ ! -f "$comp/_golang" ]]; then
-  curl -fsSL https://raw.githubusercontent.com/zsh-users/zsh-completions/master/src/_golang -o "$comp/_golang" \
-    || echo "warn: could not fetch _golang completion"
+  write_completion golang curl -fsSL https://raw.githubusercontent.com/zsh-users/zsh-completions/ab1ad0d69c1adede644cb15747314e95e66ca2cf/src/_golang
 fi
 
 # --- 7. Login shell --------------------------------------------------------
@@ -133,28 +153,27 @@ fi
 # /bin/zsh until chsh says otherwise. chpass(1) only accepts shells listed in
 # /etc/shells, so the brew path has to be registered there first. Both steps
 # need root and will prompt for your password; skipped non-interactively.
-BREW_ZSH="$(brew --prefix)/bin/zsh"
-if [[ -x "$BREW_ZSH" ]]; then
+BREW_ZSH="$brew_prefix/bin/zsh"
+if [[ -x "$BREW_ZSH" && -t 0 ]]; then
   if ! grep -qxF "$BREW_ZSH" /etc/shells; then
     echo "==> registering $BREW_ZSH in /etc/shells (needs sudo)…"
-    if [[ -t 0 ]]; then
-      echo "$BREW_ZSH" | sudo tee -a /etc/shells >/dev/null \
-        || echo "warn: could not write /etc/shells — login shell left as $SHELL"
-    else
-      echo "warn: not a tty; run manually: echo '$BREW_ZSH' | sudo tee -a /etc/shells"
-    fi
+    echo "$BREW_ZSH" | sudo tee -a /etc/shells >/dev/null \
+      || echo "warn: could not write /etc/shells — login shell unchanged"
   fi
-  current_shell="$(dscl . -read "/Users/$USER" UserShell 2>/dev/null | awk '{print $2}')"
-  if [[ "$current_shell" != "$BREW_ZSH" ]] && grep -qxF "$BREW_ZSH" /etc/shells; then
+  if ! current_shell=$(dscl . -read "/Users/$USER" UserShell 2>/dev/null | awk '{print $2}') || [[ -z $current_shell ]]; then
+    echo "warn: could not read current login shell — leaving it unchanged"
+  elif [[ "$current_shell" != "$BREW_ZSH" ]] && grep -qxF "$BREW_ZSH" /etc/shells; then
     echo "==> setting login shell to ${BREW_ZSH}…"
     chsh -s "$BREW_ZSH" || echo "warn: chsh failed — run it by hand"
   fi
+elif [[ -x "$BREW_ZSH" ]]; then
+  echo "skip: changing the login shell requires an interactive terminal"
 fi
 
 # --- 8. Neovim nightly -----------------------------------------------------
-# init.lua targets 0.12+ (vim.pack, treesitter main). The nightly lands in
-# ~/.local/bin, ahead of any brew-installed stable nvim on PATH.
-if [[ ! -x "$HOME/.local/bin/nvim" ]]; then
+# Older stable installs also owned ~/.local/bin/nvim. Restore the nightly
+# default there, leaving unrelated executables and custom installs alone.
+if [[ ! -x "$HOME/.local/bin/nvim" || "$HOME/.local/bin/nvim" -ef "$HOME/.local/nvim-stable/bin/nvim" ]]; then
   echo "==> installing Neovim nightly…"
   "$DOTFILES/.config/nvim/scripts/install-nvim-nightly.sh" nightly \
     || echo "warn: nvim nightly install failed — brew's stable nvim (if any) is the fallback"
@@ -182,18 +201,8 @@ if command -v herdr >/dev/null 2>&1 && command -v omp >/dev/null 2>&1; then
     && echo "==> herdr: omp integration installed" \
     || echo "warn: herdr integration install omp failed — rerun after a new shell"
 fi
-for cli in omp herdr; do
-  command -v "$cli" >/dev/null || continue
-  completion=completion
-  [[ "$cli" != omp ]] || completion=completions
-  completion_tmp=$(mktemp "$comp/_$cli.XXXXXX")
-  if "$cli" "$completion" zsh > "$completion_tmp" && [[ -s "$completion_tmp" ]]; then
-    mv "$completion_tmp" "$comp/_$cli"
-  else
-    rm -f "$completion_tmp"
-    echo "warn: could not generate $cli completions"
-  fi
-done
+write_completion omp omp completions zsh
+write_completion herdr herdr completion zsh
 
 # --- 10. eng-mode (omp plugin) ---------------------------------------------
 # Eng Mode is used from a local clone, not the upstream package: the clone

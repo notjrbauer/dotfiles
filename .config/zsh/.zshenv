@@ -8,27 +8,32 @@ skip_global_compinit=1
 
 # Cache `<tool> init` output. Measured here: brew shellenv 30ms, starship 12ms,
 # fzf 10ms, zoxide 8ms per shell, and each emits identical text per version.
-# Stale when the cache is older than the binary OR the binary's resolved path
-# changed — bottle binaries carry BUILD mtimes, which can predate a cache
+# Stale when the binary is newer, its resolved path changes or the init
+# arguments change. Bottle binaries carry build mtimes, which can predate a cache
 # written before the upgrade, and a Cellar path carries the version. Written
 # via temp file + mv so a tool that dies mid-write cannot leave a partial init
 # for the next shell; falls back to a live eval if anything looks wrong. Here,
 # not .zshrc, because .zprofile uses it for brew before .zshrc exists.
 _evalcache() {  # _evalcache <name-or-path> <command...>
   local f="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/init-${1:t}.zsh"; shift
-  local bin="${1:/[^\/]*/$commands[$1]}" first
+  local bin="${1:/[^\/]*/$commands[$1]}" first line init t
   [[ -n $bin ]] && bin=${bin:A}
-  if [[ -s $f && -n $bin && $f -nt $bin ]] && { read -r first < "$f"; [[ $first == "# $bin" ]] }; then
+  local header="# $bin ${(j: :)${(@qqq)@}}"
+  # Old caches may contain only the header. brew shellenv prints nothing
+  # when its bin directories already lead PATH.
+  if [[ -s $f && -n $bin && $f -nt $bin ]] &&
+      { read -r first && read -r line } < "$f" && [[ $first == "$header" ]]; then
     source "$f"
     return
   fi
+  init=$("$@" 2>/dev/null) || return 1
+  [[ -n $init ]] || return 0
   [[ -d ${f:h} ]] || command mkdir -p -- "${f:h}"
-  local t; t=$(command mktemp "$f.XXXXXX") || { eval "$("$@" 2>/dev/null)"; return }
-  if { print -r -- "# $bin"; "$@" } >| "$t" 2>/dev/null && [[ -s $t ]]; then
-    command mv -f "$t" "$f" && source "$f" && return
+  if t=$(command mktemp "$f.XXXXXX"); then
+    { print -r -- "$header"; print -r -- "$init" } >| "$t" &&
+      command mv -f "$t" "$f" || command rm -f "$t"
   fi
-  command rm -f "$t"
-  eval "$("$@" 2>/dev/null)"
+  eval "$init"
 }
 
 # ---- shell flags ----

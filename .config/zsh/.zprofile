@@ -44,8 +44,7 @@ path=(
 # $HOMEBREW_PREFIX/bin and nothing else puts them on PATH. APPENDED, not
 # prepended, so a `rust` formula or a ~/.cargo/bin toolchain ahead of it keeps
 # serving cargo/rustc and rustup only fills gaps such as rust-analyzer, which
-# nvim's LSP config resolves from PATH. (On this machine brew's `rust` is not
-# installed despite the Brewfile; cargo resolves to ~/.cargo/bin.)
+# nvim's LSP config resolves from PATH.
 [[ -n "$HOMEBREW_PREFIX" && -d "$HOMEBREW_PREFIX/opt/rustup/bin" ]] \
   && path+=("$HOMEBREW_PREFIX/opt/rustup/bin")
 
@@ -56,5 +55,5 @@ path=(
 # python.org framework scripts (pip, pip3, debugpy entry points). /usr/local/bin
 # already symlinks python3 from here, so this only adds the scripts pip warns
 # about. APPENDED so it never shadows brew or the python3 symlink.
-[[ -d /Library/Frameworks/Python.framework/Versions/3.14/bin ]] \
-  && path+=(/Library/Frameworks/Python.framework/Versions/3.14/bin)
+[[ -d /Library/Frameworks/Python.framework/Versions/Current/bin ]] \
+  && path+=(/Library/Frameworks/Python.framework/Versions/Current/bin)
