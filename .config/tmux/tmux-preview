@@ -44,7 +44,11 @@ render() {
       ;;
     json|jsonl|ndjson)
       if command -v jq >/dev/null; then
-        jq -C . < "$file" 2>/dev/null && return
+        # A partial last record would otherwise print earlier records twice.
+        if jq empty < "$file" 2>/dev/null; then
+          jq -C . < "$file"
+          return
+        fi
       fi
       ;;
     html|htm)

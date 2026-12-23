@@ -215,7 +215,8 @@ in two places without you looking:
   window option the window list renders: a red `!` means that window wants you
   (a permission prompt, an elicitation, or a session that died on an API
   error). A green `*` means it finished with no background tasks while you were
-  in another window or session. Moving to the window
+  in another window or session. A bell alone adds a red `!` only to a
+  background window with no badge. Moving to the window
   clears it, by `C-a n` and by a session switch alike; so does the session
   ending. `monitor-activity` stays off — an agent streams output continuously,
   so activity flagged every agent window permanently and meant nothing.
@@ -275,12 +276,10 @@ the commands that were running — that is how resurrect-style tools end up
 re-running a migration at you on login. Panes come back as shells in the right
 directory, and you restart what you meant to restart.
 
-Saving is automatic, driven by tmux hooks — `session-created`, `session-closed`,
-`session-renamed`, `window-linked`, `window-unlinked`, `window-renamed`,
-`pane-exited` and `client-detached`. `window-layout-changed` is deliberately not
-among them: it fires once per `resize-pane` step, so holding a resize key would
-write a snapshot per keystroke. `client-detached` is the catch-all for layout
-and cwd drift instead.
+Tmux saves after you add or remove a session, window or pane, rename a
+session or manually rename a window. Detaching captures layout and directory
+changes. Autosave pauses during restore so the windows being created cannot
+overwrite the snapshot halfway through.
 
 Three things keep an autosave from destroying what you want back:
 
@@ -293,6 +292,7 @@ Three things keep an autosave from destroying what you want back:
 - after a restart, autosave waits until the server has at least as many panes
   as the snapshot. A partial restore keeps this check in place. Restoring
   every pane or saving explicitly with `C-a W` allows later saves to shrink.
+  To replace the snapshot with a single pane, save it explicitly.
 - the previous snapshot is kept beside it as `snapshot.prev`.
 
 Window names are recorded only when you set them. A window still on
@@ -360,10 +360,9 @@ tmux display-message -p '#{client_termfeatures}'
 `~/.tmux.conf.local` is sourced last and is untracked — the tmux twin of
 `~/.gitconfig.local` and `~/.zshenv.local`, seeded by `install.sh`. Machine- or
 host-specific settings belong there, because `~/.tmux.conf` is a symlink into a
-public repo. It is also where the platform split goes: `y` pipes to `pbcopy`,
-which is macOS-only. `%if` cannot help — it is evaluated at parse time while
-`#()` is asynchronous, so `%if "#{==:#(uname),Darwin}"` takes the *else* branch
-on macOS.
+public repo. Both `y` and `D` use `pbcopy` by default. On Wayland, put
+`set -s copy-command "wl-copy"` in the local file. Remove any older `y`
+binding there that specifies a clipboard command directly.
 
 This is stock tmux plus `fzf` — no plugin manager, nothing to install.
 

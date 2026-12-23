@@ -69,7 +69,7 @@ tab=$(printf '\t')
 # shift every later column.
 #
 # The last column is the Claude Code session id, if a Claude is running in the
-# pane: the SessionStart hook in .claude/settings.json stores it as the pane
+# pane: the SessionStart hook in .claude/settings.template.json stores it as the pane
 # option @claude_session and SessionEnd removes it. Restore does not run the
 # agent — it TYPES `claude -r <id>` into the restored pane and leaves it unsent,
 # so the reboot loop is one Enter instead of a hunt for which id belonged where
@@ -79,7 +79,10 @@ fmt=$(printf '#{session_name}\t#{window_index}\t#{?#{==:#{automatic-rename},1},~
 
 save() {
     # A scratch server must never autosave into the default server's file.
-    if [ "${1:-}" = auto ] && [ "$sock" != default ]; then return 0; fi
+    if [ "${1:-}" = auto ]; then
+        [ "$sock" = default ] || return 0
+        [ "$(tmux show -sv @snapshot-restoring 2>/dev/null)" != 1 ] || return 0
+    fi
 
     # Closing one session fires multiple hooks. Take the lock before reading
     # panes so a delayed hook cannot overwrite a more recent snapshot.
@@ -99,7 +102,9 @@ save() {
     # form that also records pane ids ("I":"%3"); select-layout accepts a
     # recorded string whose ids belong to a dead server (save, kill, restore
     # verified on a scratch -L server), so nothing is stripped here.
-    if ! panes=$(tmux list-panes -a -f '#{!:#{pane_floating_flag}}' -F "$fmt" 2>/dev/null) || [ -z "$panes" ]; then
+    # Without a UTF-8 locale, a client outside tmux replaces tabs with
+    # underscores. Force UTF-8 to preserve the snapshot's field separators.
+    if ! panes=$(tmux -u list-panes -a -f '#{!:#{pane_floating_flag}}' -F "$fmt" 2>/dev/null) || [ -z "$panes" ]; then
         [ "${1:-}" = auto ] && return 0
         printf '%s\n' '[tmux] no panes to save' >&2
         return 1
@@ -117,8 +122,8 @@ save() {
         # So: until this server is at least as big as the file already on
         # disk, treat it as a restart that has not been restored yet and
         # refuse to record it. Once it is, arm the server and autosave
-        # normally — shrinking included — for the rest of its life, so a
-        # deliberate `tkill` still gets recorded.
+        # normally, including shrinking down to two panes. Saving a single
+        # pane always requires an explicit save.
         #
         # Comparing session NAMES instead does not work here: `ta` names a
         # session after its repo directory, so `ta dotfiles` after a crash
@@ -151,8 +156,23 @@ write_snapshot() {
     mv "$snap.tmp" "$snap"
 }
 
+report_restore() {
+    if [ -n "${TMUX:-}" ]; then
+        tmux display-message "$1"
+    else
+        printf '%s\n' "$1" >&2
+    fi
+}
+
+# Creating windows fires autosave hooks. With a recovery session already
+# open, even an incomplete layout can pass the size check in save().
+pause_autosave() {
+    tmux set -s @snapshot-restoring 1 || return 1
+    trap 'rm -f "$sorted"; tmux set -su @snapshot-restoring 2>/dev/null' EXIT
+}
+
 restore() {
-    [ -f "$snap" ] || { tmux display-message "[tmux] no snapshot at $snap"; return 1; }
+    [ -f "$snap" ] || { report_restore "[tmux] no snapshot at $snap"; return 1; }
 
     # Size new sessions to the attached client. A detached session is 80x24 by
     # default, and select-layout silently reflows any layout that will not fit
@@ -164,7 +184,11 @@ restore() {
     case $h in '' | 0 | *[!0-9]*) h=50 ;; esac
 
     sorted=$(mktemp) || return 1
-    trap 'rm -f "$sorted"' EXIT INT TERM
+    trap 'rm -f "$sorted"' EXIT
+    trap 'exit 1' INT TERM HUP
+    if [ "$sock" = default ]; then
+        pause_autosave || return 1
+    fi
     # session, then window index, then pane index — all numeric where it counts
     sort -t"$tab" -k1,1 -k2,2n -k5,5n "$snap" > "$sorted" || return 1
 
@@ -222,6 +246,12 @@ restore() {
                     out=$(tmux new-session -d -P -F '#{session_id} #{window_index} #{pane_id}' \
                         -s "$s" -c "$cwd" -x "$w" -y "$h") || { skip_session=1; continue; }
                 fi
+                # Restoring from a plain shell can start the server here.
+                # The first pane alone never qualifies for autosave.
+                if [ -z "$sock" ]; then
+                    sock=default
+                    pause_autosave || return 1
+                fi
                 sid=${out%% *} last_pane=${out##* }
                 got=${out#* } got=${got%% *}
                 [ "$got" = "$wi" ] || tmux move-window -s "$sid:$got" -t "$sid:$wi" 2>/dev/null
@@ -246,8 +276,10 @@ restore() {
             # leaves the first pane active, so every later pane lands directly
             # under pane 1 and the directories come back in the wrong slots.
             [ -n "$last_pane" ] || continue
-            last_pane=$(tmux split-window -d -P -F '#{pane_id}' -t "$last_pane" -c "$cwd" 2>/dev/null) || continue
-            [ -n "$last_pane" ] || continue
+            # A failed split must not discard the last usable target.
+            pane=$(tmux split-window -d -P -F '#{pane_id}' -t "$last_pane" -c "$cwd" 2>/dev/null) || continue
+            [ -n "$pane" ] || continue
+            last_pane=$pane
             [ -n "$cid" ] && tmux send-keys -t "$last_pane" "claude -r $cid"
             # Re-tile as we go: past four or five panes a default split has no
             # room left and fails, and the real layout only lands at the end.
@@ -263,7 +295,7 @@ restore() {
         tmux set -s @snapshot-armed 1 2>/dev/null
     fi
 
-    tmux display-message "[tmux] restored $restored/$saved panes in $made session(s), skipped $skipped already open"
+    report_restore "[tmux] restored $restored/$saved panes in $made session(s), skipped $skipped already open"
 }
 
 case "${1:-}" in
