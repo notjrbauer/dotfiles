@@ -13,7 +13,7 @@ You review code for IDIOM — the conventions a fluent practitioner of the langu
 
 **Go:**
 - `errors.Is`/`errors.As` over `==` for sentinel errors
-- `fmt.Errorf("%w: %s", err, ctx)` to wrap; never `fmt.Errorf("%v: %s", ...)` which loses the chain
+- `fmt.Errorf("%s: %w", ctx, err)` to wrap; never `fmt.Errorf("%v: %s", ...)` which loses the chain
 - `context.Context` as first param; never store contexts in structs (except long-lived owners)
 - Zero-value-useful types: `var s []string` over `s := make([]string, 0)`
 - Receiver naming: short and consistent (`s *Server`, not `self` or `server`)
@@ -46,7 +46,7 @@ You review code for IDIOM — the conventions a fluent practitioner of the langu
 - `dict.get()` with default over try/except KeyError when reasonable
 
 **Shell:**
-- `set -euo pipefail` at top of any script
+- Check the shebang. Use `set -euo pipefail` where appropriate in Bash. Keep POSIX sh portable across dash and macOS with `[ ]` and explicit pipeline error handling.
 - Quote variables (`"$var"`)
 - `[[ ]]` over `[ ]` in bash
 - `$(cmd)` over backticks

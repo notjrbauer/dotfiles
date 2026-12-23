@@ -1,10 +1,8 @@
 ---
 name: fresh-review
 description: >-
-  Fresh-context adversarial review of a diff. Use when asked for a
-  "fresh review", "adversarial review", "review this diff with fresh
-  eyes", or /fresh-review — given a diff (or base ref) and a one-line
-  task statement.
+  Run /fresh-review for an independent adversarial review of a diff.
+  Supply the diff or base ref and a one-line task statement.
 # context: fork is what makes "fresh" true. As a plain skill this ran INSIDE
 # the authoring session, with the plan and transcript it forbids itself from
 # reading already in context. A forked subagent starts empty.

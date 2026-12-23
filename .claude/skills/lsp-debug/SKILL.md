@@ -8,6 +8,8 @@ description: Find symbol definitions, references and type diagnostics with langu
 Use a language server when the answer depends on which symbol a name resolves
 to or which callers reference it. Use a debugger when a local reproduction
 reaches the right code but the runtime value or branch is still unclear.
+If the client lacks the relevant plugin or adapter, use the shell commands
+below.
 
 | Client | How to reach the tools |
 | --- | --- |
@@ -16,8 +18,10 @@ reaches the right code but the runtime value or branch is still unclear.
 | Codex | Check the session's tools for language-server or debugger support. The shell commands below work without a dedicated integration. |
 
 **Symbol lookup.** Work from the project root. In Go, run
-`gopls definition file.go:LINE:COLUMN` or `gopls references file.go:LINE:COLUMN`
-at the identifier (line and column start at 1). For diagnostics, use
+`gopls definition file.go:LINE:COLUMN` at the identifier. For references,
+use `gopls references -pos=file.go:LINE:COLUMN NAME` with the identifier's
+name. Lines and UTF-8 byte columns start at 1. If `gopls references -help`
+lacks `-pos`, use `gopls references file.go:LINE:COLUMN`. For diagnostics, use
 `gopls check file.go` or `pyright path/to/module.py`. Other local servers
 include `rust-analyzer`, `clangd`, `lua-language-server`, `zls` and `marksman`.
 For those languages, the installed Neovim config enables the matching server

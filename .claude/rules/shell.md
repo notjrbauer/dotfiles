@@ -4,6 +4,11 @@ paths:
   - "**/*.bash"
   - "**/*.zsh"
   - "**/.zsh*"
+  - "**/.zprofile"
+  - "**/.githooks/**"
+  - "**/githooks/**"
+  - "**/.config/tmux/**"
+  - "**/.config/ghostty/backdrop"
   - "**/bin/**"
 ---
 
@@ -15,7 +20,7 @@ Portable, defensive shell that survives real input, and precision about the mach
 | | Linux (GNU) | macOS (BSD) |
 |---|---|---|
 | userland | GNU coreutils | BSD: `sed -i ''` needs an arg; `-r` → `-E`; `date`, `stat`, `readlink -f`, `xargs -r`, `grep -P`, `mktemp` all differ. Install `coreutils`/`gnu-sed` via Homebrew (`gsed`, `gdate`, `gstat`, `grealpath`) or write to the POSIX intersection |
-| `/bin/sh` | dash or bash | **not bash**; `/bin/bash` is frozen at 3.2 (GPLv3) — no associative arrays, no `${x,,}`. Login shell is zsh |
+| `/bin/sh` | dash or bash | Test POSIX scripts under dash too. macOS can use Bash 3.2 in sh mode, which accepts some Bash extensions. `/bin/bash` lacks associative arrays and `${x,,}`. |
 | introspection | `/proc`, `/sys`, `strace`, `ss`, `ip` | `sysctl`, `ioreg`, `dtruss`/`dtrace`, `netstat`/`lsof`, `scutil` |
 | tracing | `perf`, eBPF via `bpftrace` | `dtruss`, `dtrace` scripts, Instruments/`sample`/`spindump`. **`strace` and eBPF do not exist on macOS** |
 | cgroups | v2 unified hierarchy everywhere modern | n/a; SIP is on by default |

@@ -17,7 +17,6 @@ Stdlib-first, current idiom, clarity over cleverness. Verify any version-specifi
 - `os.Root` (1.24) for dir-scoped FS ops; `runtime.AddCleanup` replaces `runtime.SetFinalizer`; generic type aliases.
 - Tool deps via `tool` directives in `go.mod` (`go get -tool`, `go tool`) — the `tools.go` blank-import hack is dead.
 - `go fix` is the home of the "modernizers" — run it to modernize code.
-- `encoding/json/v2` is experimental behind `GOEXPERIMENT=jsonv2` — don't ship it unless the project opted in.
 - Deprecated: PKCS#1 v1.5 RSA encryption, `httputil.ReverseProxy.Director`.
 - Tooling: `golangci-lint` v2 has a new config schema (not the v1 `.golangci.yml` layout); `govulncheck` runs standalone in CI, not as a linter. `go vet` runs as part of `go test`.
 
