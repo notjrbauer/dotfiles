@@ -7,12 +7,15 @@ description: Use when testing a dotfiles change or checking commit readiness. Ch
 
 Choose checks for the changed surface. Read the diff first and run
 `git diff --check`. For installer/shell changes run `bash -n install.sh` and the
-relevant shell syntax checks. Exercise installer link creation, replacement backup,
-and a second idempotent run in a disposable home; verify realpath resolves to the
-intended source. Never exercise a full install against the real home just for a test.
+relevant shell syntax checks. Run `make test` to exercise link creation, backups,
+target resolution and a second idempotent install in disposable homes. Extend
+the test for new installer behavior. Keep tests out of the real home.
 
-For Neovim changes, run `nvim --headless` with the changed config and inspect
-`:checkhealth`. For skills, validate metadata and follow a realistic task through
+For tmux changes, run `make test-tmux` on the target build. It loads the
+configuration and exercises snapshot restores on private sockets.
+For Neovim changes, confirm `nvim --version` resolves to nightly, run
+`make -C .config/nvim fmt-check test` and inspect the health warnings.
+For skills, validate metadata and follow a realistic task through
 the actual runtime to check discovery and selective loading. For other changes,
 use the applicable path rule and the tool's own validation.
 

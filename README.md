@@ -17,6 +17,9 @@ exec zsh -l
 On macOS, check the bootstrap output for packages that failed to install.
 Fix the reported problem and rerun `make bootstrap`. On Linux, bootstrap
 only links the dotfiles. Install packages with your distribution's tools.
+The tmux config targets the development build used in the Brewfile.
+Debian 12's tmux 3.3a rejects several bindings and terminal options.
+Use `make test-tmux` to check your build before reloading a live session.
 
 ### After pulling changes
 
@@ -29,24 +32,32 @@ make status       # check existing links for missing targets
 ```
 
 `make install` backs up real files and foreign symlinks at managed paths as
-`<path>.bak.<timestamp>` before linking. After a move, links to the old
-checkout get the same backup treatment.
+`<path>.bak.<timestamp>` before linking. Run `make uninstall` before moving
+the checkout, then `make install` in its new location. Otherwise the old
+links get the same backup treatment.
 
 Set your Git identity in `~/.gitconfig.work` and `~/.gitconfig.personal`.
 Keep other Git overrides in `~/.gitconfig.local` and shell secrets in
 `~/.zshenv.local`. The installer creates these files if they're missing.
 
 ```sh
-make uninstall   # remove links into this checkout from install directories
+make uninstall   # remove managed links to this checkout
 make relink      # uninstall, then install again
+make test        # check the installers offline in a temporary home
+make test-tmux   # test snapshots on private tmux servers
 make help        # list targets
 ```
+
+`status` and `uninstall` match both the installed path and its target.
+They leave manual links at other paths, backups, machine-local files and
+links to separate checkouts such as EchoSpool alone. After uninstalling,
+check the hook paths in `~/.claude/settings.json` before using Claude Code.
 
 ## Layout
 
 | Path | What |
 |------|------|
-| `.zshenv` | Bootstrap — sets `ZDOTDIR=~/.config/zsh`, then loads the real env |
+| `.zshenv` | Sets `ZDOTDIR` to `$XDG_CONFIG_HOME/zsh` (default `~/.config/zsh`) and loads the environment |
 | `.config/zsh/` | `ZDOTDIR`: `.zshenv` (env), `.zprofile` (PATH), `.zshrc` (interactive + aliases) |
 | `.config/starship.toml` | Prompt config |
 | `.config/nvim/` | Neovim nightly with Catppuccin Mocha, native LSP, `vim.pack`, blink.cmp, fzf-lua and treesitter |
@@ -126,7 +137,14 @@ The installer seeds missing settings files and preserves existing ones.
 
 ## Neovim
 
-Press `Space a` for [Atlas reviews](.claude/agents/README.md#reviewing-a-diff).
+This config targets **Neovim nightly**. macOS bootstrap and
+`make -C .config/nvim install` put it at `~/.local/bin/nvim`. On Linux,
+run that install target after bootstrap. A new login shell puts this
+directory ahead of Homebrew. Check with `command -v nvim` and `nvim --version`.
+The optional `make -C .config/nvim stable` installs `nvim-stable` separately.
+
+Press `Space w` to save, `Space f s` to search workspace symbols, or
+`Space a` for [Atlas reviews](.claude/agents/README.md#reviewing-a-diff).
 To update the nightly build and plugins, run these commands from the repo root.
 
 ```sh
@@ -134,6 +152,16 @@ make -C .config/nvim upgrade
 make -C .config/nvim plugins-update
 make -C .config/nvim fmt-check test
 ```
+
+The installer checks the new Neovim binary before replacing the old one.
+For a custom install, set `NVIM_PREFIX` to a new, dedicated directory and
+`NVIM_BIN_LINK` to a separate path for the symlink. The installer leaves
+unrelated files and links in place.
+
+If you used a custom `NVIM_PREFIX` before the installer added its marker,
+confirm the directory contains only that Neovim release. Run the `touch`
+command the installer prints once, then retry the upgrade.
+The installer replaces the entire directory. Never mark a shared prefix.
 
 Review the generated `nvim-pack-lock.json` diff after a plugin update.
 To restore a previous set, put the desired lockfile back and run
@@ -146,6 +174,8 @@ Neovim starts clients when a buffer matches the filetype and workspace.
 Python uses Pyright for types and Ruff for linting. JavaScript and TypeScript
 use the standard `tsc` configuration from nvim-lspconfig, which requires
 TypeScript 7 or newer.
+Go templates (`.gotmpl`) use gopls. Marksman indexes Markdown and MDX
+headings using the [shared extension list](.config/marksman/config.toml).
 
 Run `:checkhealth vim.lsp` to see active clients. Switching windows keeps
 buffers loaded. After you delete a server’s last buffer with `:bdelete`,
@@ -170,7 +200,7 @@ stands alone on teammates' machines and CI. See
 - **Shell:** zsh, two plugins (syntax highlighting, autosuggestions) sourced without a manager, XDG layout via `ZDOTDIR`
 - **Prompt:** [starship](https://starship.rs)
 - **Terminal:** [WezTerm](https://wezterm.org) (a [Ghostty](https://ghostty.org) config is maintained in parallel)
-- **Editor:** [Neovim](https://neovim.io) 0.12+
+- **Editor:** [Neovim](https://neovim.io) nightly
 - **Tools:** fnm (node) · colima (docker) · zoxide (`j`) · fzf · eza · bat
 
 ## Conventions
@@ -186,7 +216,7 @@ stands alone on teammates' machines and CI. See
   next tmux pane at a window edge). `C-a h/j/k/l` is the explicit-prefix form.
   `Cmd+C`/`Cmd+V` are the terminal's own copy/paste (in a full-screen TUI, hold
   **Shift while dragging** to select first) — inside tmux, prefer `y`.
-- **Docker:** colima (`colima start`); the `docker` CLI is the brew formula. The `default` context targets colima.
+- **Docker** uses the Homebrew CLI. Start Colima with `colima start` and check the daemon with `docker --context colima info`.
 - **AI commits:** no AI attribution — never add `Assisted-by:` or
   `Co-Authored-By:` for an AI; the owner attributes manually. See
   `.claude/CLAUDE.md`.

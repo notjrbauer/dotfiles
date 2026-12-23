@@ -11,10 +11,27 @@
 # --echospool links the sibling EchoSpool skill and launcher on demand.
 set -euo pipefail
 
-# pwd -P (physical path) so link targets match the Makefile's $(realpath) —
-# otherwise uninstall/status miss every link when the repo sits behind a symlink.
-DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+# Keep the same targets when the checkout is reached through a symlink.
+DOTFILES="$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+action=install
+found=0
+
+# A parent symlink can make a destination the source itself. Resolve only
+# the parent so a managed leaf symlink can still be replaced or backed up.
+check_destination() {
+  local dest="$1" dir
+  dir=$(dirname "$dest")
+  while [ ! -d "$dir" ]; do
+    dir=$(dirname "$dir")
+  done
+  dir=$(CDPATH='' cd -P -- "$dir" && pwd -P)
+  case "$dir/" in
+    "$DOTFILES/"*)
+      printf 'error: %s would write inside the dotfiles checkout via %s\n' "$dest" "$dir" >&2
+      exit 1 ;;
+  esac
+}
 
 backup() {
   local dest="$1" bak
@@ -22,30 +39,48 @@ backup() {
   while [ -e "$bak" ] || [ -L "$bak" ]; do bak="$bak.1"; done
   mv "$dest" "$bak"
   echo "backed up  $dest -> $bak"
+  if [[ ${dest%/*} == */skills && -f "$bak/SKILL.md" ]]; then
+    echo "warn: agents may still discover $bak/SKILL.md. Move the backup outside the skills directory after reviewing it." >&2
+  fi
+}
+
+# Status and uninstall visit the same paths as install. A manual link to
+# another file in this checkout is not a managed link.
+visit_link() {
+  local src="$1" dest="$2"
+  [ -L "$dest" ] && [ "$(readlink "$dest")" = "$src" ] || return 0
+  if [ "$action" = uninstall ]; then
+    check_destination "$dest"
+    rm -v "$dest"
+  elif [ -e "$dest" ]; then
+    echo "  ok    $dest -> $src"
+  else
+    echo "  STALE $dest -> $src"
+  fi
+  found=$((found + 1))
 }
 
 link() {
   local src="$1" dest="$2"
+  if [ "$action" != install ]; then
+    visit_link "$src" "$dest"
+    return
+  fi
   if [ ! -e "$src" ]; then
     echo "skip: $src does not exist"
     return
   fi
-  mkdir -p "$(dirname "$dest")"
-  # Only a link that already points into this repo is ours to refresh in
-  # place. A link that points anywhere else — another dotfiles manager, stow, a
-  # hand-made one — is the user's, and gets the same back-up as a real file
-  # (mv moves the link itself, dangling or not, and never follows it).
   if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$src" ]; then
     echo "already    $dest -> $src"
     return
-  elif [ -L "$dest" ] && case "$(readlink "$dest")" in "$DOTFILES"/*) true ;; *) false ;; esac; then
-    ln -sfn "$src" "$dest"                       # refresh our own symlink
-  elif [ -e "$dest" ] || [ -L "$dest" ]; then
-    backup "$dest"
-    ln -sfn "$src" "$dest"
-  else
-    ln -sfn "$src" "$dest"
   fi
+  check_destination "$dest"
+  [ -d "${dest%/*}" ] || mkdir -p "${dest%/*}"
+  # Back up any unexpected target, even another link into the checkout.
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
+    backup "$dest"
+  fi
+  ln -s "$src" "$dest"
   echo "linked     $dest -> $src"
 }
 
@@ -60,10 +95,22 @@ link() {
 # Tradeoff: entries added to the repo elsewhere need a re-run to show up here.
 link_children() {
   local src="$1" dest="$2" entry
+  if [ "$action" != install ]; then
+    if [ -L "$dest" ]; then
+      visit_link "$src" "$dest"
+    else
+      for entry in "$dest"/*; do
+        case "${entry##*/}" in README.md|*.bak.*) continue ;; esac
+        visit_link "$src/${entry##*/}" "$entry"
+      done
+    fi
+    return
+  fi
   if [ ! -d "$src" ]; then
     echo "skip: $src does not exist"
     return
   fi
+  check_destination "$dest"
 
   # Replace a whole-directory symlink left by an older install. Removing the
   # link never touches the repo it points at.
@@ -79,21 +126,23 @@ link_children() {
   # links pointing anywhere else are left alone -- those are the user's.
   for entry in "$dest"/*; do
     [ -L "$entry" ] || continue
+    case "${entry##*/}" in *.bak.*) continue ;; esac
     case "$(readlink "$entry")" in
-      "$src"/*) [ -e "$entry" ] || { rm "$entry"; echo "pruned     $entry (target gone)"; } ;;
+      "$src/${entry##*/}") [ -e "$entry" ] || { rm "$entry"; echo "pruned     $entry (target gone)"; } ;;
     esac
   done
 
   for entry in "$src"/*; do
     [ -e "$entry" ] || continue # unmatched glob
     # The roster README is documentation for this repo, not an agent or skill.
-    case "$(basename "$entry")" in README.md) continue ;; esac
-    link "$entry" "$dest/$(basename "$entry")"
+    case "${entry##*/}" in README.md|*.bak.*) continue ;; esac
+    link "$entry" "$dest/${entry##*/}"
   done
 }
 
 link_billing_knowledge() {
   local knowledge_root="$HOME/dev/billing-knowledge" skills_root name src
+  local codex_home="${CODEX_HOME:-$HOME/.codex}"
   for skills_root in "$HOME/.claude/skills" "$HOME/.agents/skills"; do
     if [ -L "$skills_root" ]; then
       echo "skip: $skills_root is a directory symlink; private links need a local directory" >&2
@@ -111,13 +160,13 @@ link_billing_knowledge() {
   done
   # The hosted explorer needs the Codex Sites plugin.
   src="$knowledge_root/skills/update-billing-explorer"
-  if [ -f "$src/SKILL.md" ] && [ ! -L "$HOME/.codex/skills" ]; then
-    link "$src" "$HOME/.codex/skills/update-billing-explorer"
+  if [ -f "$src/SKILL.md" ] && [ ! -L "$codex_home" ] && [ ! -L "$codex_home/skills" ]; then
+    link "$src" "$codex_home/skills/update-billing-explorer"
   fi
 }
 
 link_omp_skill_sources() {
-  local registry="$HOME/.claude/plugins/installed_plugins.json" plugin path dest
+  local registry="$HOME/.claude/plugins/installed_plugins.json" plugin path dest old
   [ -f "$registry" ] || return 0
   if ! command -v jq >/dev/null; then
     echo "skip: jq is required to resolve installed Claude plugin skill directories" >&2
@@ -133,13 +182,19 @@ link_omp_skill_sources() {
       return
     fi
     dest="$HOME/.omp/skill-sources/${plugin%@*}"
+    if [ -L "$dest" ]; then
+      # Prune only an obsolete cache link for this plugin. Version upgrades
+      # should not leave duplicate skills in OMP's discovery directory.
+      old=$(readlink "$dest")
+      case "$old" in
+        "$HOME/.claude/plugins/cache/${plugin#*@}/${plugin%@*}/"*/skills)
+          if [ "$old" = "$path/skills" ] && [ -d "$old" ]; then continue; fi
+          check_destination "$dest"
+          rm "$dest" ;;
+      esac
+    fi
     if [ -n "$path" ] && [ -d "$path/skills" ]; then
       link "$path/skills" "$dest"
-    elif [ -L "$dest" ]; then
-      # Only prune a previous cache link for this particular plugin.
-      case "$(readlink "$dest")" in
-        "$HOME/.claude/plugins/cache/${plugin#*@}/${plugin%@*}/"*/skills) rm "$dest" ;;
-      esac
     fi
   done
 }
@@ -150,6 +205,7 @@ link_optional_skills() {
   for entry in "$shared"/*; do
     [ -L "$entry" ] || continue
     if [ "$(readlink "$entry")" = "$source/${entry##*/}" ] && [ ! -f "$entry/SKILL.md" ]; then
+      check_destination "$entry"
       rm "$entry"
     fi
   done
@@ -171,7 +227,7 @@ link_private_skills() {
 }
 
 link_echospool() {
-  local source="${ECHOSPOOL_SOURCE:-$(dirname "$DOTFILES")/echospool}" skills_root
+  local source="${ECHOSPOOL_SOURCE:-$(dirname "$DOTFILES")/echospool}" skills_root linked=0
   if [[ ! -f "$source/skills/echospool/SKILL.md" ||
         ! -f "$source/scripts/herdr-echospool" || ! -x "$source/scripts/herdr-echospool" ]]; then
     printf 'EchoSpool needs skills/echospool/SKILL.md and an executable scripts/herdr-echospool in %s. Set ECHOSPOOL_SOURCE to the checkout.\n' "$source" >&2
@@ -184,29 +240,38 @@ link_echospool() {
       continue
     fi
     link "$source/skills/echospool" "$skills_root/echospool"
+    linked=1
   done
+  if [ "$linked" = 0 ]; then
+    echo "error: no local skill directory available for EchoSpool" >&2
+    return 1
+  fi
   link "$source/scripts/herdr-echospool" "$HOME/.local/bin/herdr-echospool"
   if [ -x "$source/scripts/echospool-snapshot" ]; then
     link "$source/scripts/echospool-snapshot" "$HOME/.local/bin/echospool-snapshot"
+  else
+    echo "warn: no executable scripts/echospool-snapshot in $source" >&2
   fi
 }
 
 link_review_tools() {
   local shared_skill="$HOME/.agents/skills/tuicr" name dest
-  # Retire only the Clean View links created by this installer.
-  for name in clean-view omp-progress.py; do
-    dest="$XDG_CONFIG_HOME/herdr/$name"
-    if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$DOTFILES/.config/herdr/$name" ]; then
-      rm "$dest"
-      echo "pruned     $dest (retired Clean View link)"
-    fi
-  done
   link "$DOTFILES/.config/nvim/scripts/atlas-notes" "$HOME/.local/bin/atlas-notes"
   link "$DOTFILES/.omp/agent/extensions/atlas-notes.ts" "$HOME/.omp/agent/extensions/atlas-notes.ts"
   link "$DOTFILES/.config/tuicr/config.toml" "$XDG_CONFIG_HOME/tuicr/config.toml"
   link "$DOTFILES/.config/tuicr/themes/terminal-mocha.toml" "$XDG_CONFIG_HOME/tuicr/themes/terminal-mocha.toml"
   link "$DOTFILES/.config/tuicr/themes/Catppuccin Mocha.tmTheme" "$XDG_CONFIG_HOME/tuicr/themes/Catppuccin Mocha.tmTheme"
   link "$DOTFILES/.config/herdr/pickr.toml" "$XDG_CONFIG_HOME/herdr/plugins/config/pickr/config.toml"
+  [ "$action" = install ] || return 0
+  # Retire only the Clean View links created by this installer.
+  for name in clean-view omp-progress.py; do
+    dest="$XDG_CONFIG_HOME/herdr/$name"
+    if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$DOTFILES/.config/herdr/$name" ]; then
+      check_destination "$dest"
+      rm "$dest"
+      echo "pruned     $dest (retired Clean View link)"
+    fi
+  done
   if [ -f "$shared_skill/SKILL.md" ] && [ ! -L "$HOME/.claude/skills" ]; then
     link "$shared_skill" "$HOME/.claude/skills/tuicr"
   fi
@@ -214,13 +279,17 @@ link_review_tools() {
 
 link_ai_workflow() {
   local skills_root
-  link_billing_knowledge
-  link_omp_skill_sources
-  link_optional_skills "$HOME/.omp/skill-sources/livekit" "$HOME/.agents/skills"
-  link_private_skills
+  if [ "$action" = install ]; then
+    link_billing_knowledge
+    link_omp_skill_sources
+    link_optional_skills "$HOME/.omp/skill-sources/livekit" "$HOME/.agents/skills"
+    link_private_skills
+  fi
   link_children "$DOTFILES/.omp/agent/agents" "$HOME/.omp/agent/agents"
   link "$DOTFILES/.omp/agent/extensions/progress-headings.ts" "$HOME/.omp/agent/extensions/progress-headings.ts"
   for skills_root in "$HOME/.claude/skills" "$HOME/.agents/skills"; do
+    # The full install already visits Claude skills through link_children.
+    if [ "$skills_root" = "$HOME/.claude/skills" ] && [ "${1:-}" = full ]; then continue; fi
     [ ! -L "$skills_root" ] || continue
     link "$DOTFILES/.claude/skills/file-artifacts" "$skills_root/file-artifacts"
     link "$DOTFILES/.claude/skills/lsp-debug" "$skills_root/lsp-debug"
@@ -228,7 +297,10 @@ link_ai_workflow() {
   done
 }
 
-if [ "$#" -gt 0 ]; then
+if [ "$#" -eq 1 ] && [[ $1 == --status || $1 == --uninstall ]]; then
+  action=${1#--}
+  echo "repo: $DOTFILES"
+elif [ "$#" -gt 0 ]; then
   if [ "$#" -eq 1 ]; then
     case "$1" in
       --echospool) link_echospool; exit 0 ;;
@@ -239,11 +311,13 @@ if [ "$#" -gt 0 ]; then
       --review-tools) link_review_tools; exit 0 ;;
     esac
   fi
-  echo "Usage: $0 [--omp-agents | --billing-knowledge | --private-skills | --ai-workflow | --review-tools | --echospool]" >&2
+  echo "Usage: $0 [--status | --uninstall | --omp-agents | --billing-knowledge | --private-skills | --ai-workflow | --review-tools | --echospool]" >&2
   exit 2
 fi
 
 # --- Shell (XDG) ---------------------------------------------------------
+check_destination "$HOME/.claude/settings.json"
+check_destination "$XDG_CONFIG_HOME/zsh"
 # ZDOTDIR lives at ~/.config/zsh; ~/.zshenv is just the bootstrap that sets it.
 link "$DOTFILES/.zshenv"             "$HOME/.zshenv"
 link "$DOTFILES/.config/zsh"         "$XDG_CONFIG_HOME/zsh"
@@ -251,6 +325,11 @@ link "$DOTFILES/.config/starship.toml" "$XDG_CONFIG_HOME/starship.toml"
 
 # --- Editor / terminal ---------------------------------------------------
 link "$DOTFILES/.config/nvim"        "$XDG_CONFIG_HOME/nvim"
+if [[ $OSTYPE == darwin* ]]; then
+  link "$DOTFILES/.config/marksman/config.toml" "$HOME/Library/Application Support/marksman/config.toml"
+else
+  link "$DOTFILES/.config/marksman/config.toml" "$XDG_CONFIG_HOME/marksman/config.toml"
+fi
 link "$DOTFILES/.config/wezterm"     "$XDG_CONFIG_HOME/wezterm"
 link "$DOTFILES/.config/ghostty"     "$XDG_CONFIG_HOME/ghostty"
 link "$DOTFILES/.tmux.conf"          "$HOME/.tmux.conf"
@@ -267,6 +346,39 @@ link "$DOTFILES/.hammerspoon/init.lua" "$HOME/.hammerspoon/init.lua"
 # --- Git / CLI -----------------------------------------------------------
 link "$DOTFILES/.gitconfig"          "$HOME/.gitconfig"
 link "$DOTFILES/.psqlrc"             "$HOME/.psqlrc"
+
+link "$DOTFILES/.claude/CLAUDE.md"      "$HOME/.claude/CLAUDE.md"
+link_children "$DOTFILES/.claude/agents" "$HOME/.claude/agents"
+link_children "$DOTFILES/.claude/skills" "$HOME/.claude/skills"
+link_children "$DOTFILES/.claude/rules"  "$HOME/.claude/rules"    # path-scoped, load with matching files
+link_children "$DOTFILES/.claude/hooks"  "$HOME/.claude/hooks"    # scripts settings.json's hooks call
+
+# --- herdr + omp -----------------------------------------------------------
+# Both directories are mostly runtime state (logs, sockets, session and
+# credential databases), so only the authored config files are linked, one at
+# a time. omp rewrites config.yml itself (/settings, omp config set), so
+# changes write through into this repo — review the
+# diff before committing. The herdr<->omp bridge in ~/.omp/agent/extensions is
+# herdr-managed (herdr integration install omp) and stays local.
+link "$DOTFILES/.config/herdr/config.toml" "$XDG_CONFIG_HOME/herdr/config.toml"
+link_review_tools
+for f in config.yml mcp.json AGENTS.md lsp.json dap.json; do
+  link "$DOTFILES/.omp/agent/$f" "$HOME/.omp/agent/$f"
+done
+link_children "$DOTFILES/.omp/agent/rules" "$HOME/.omp/agent/rules"
+link_ai_workflow full
+
+if [ "$action" != install ]; then
+  if [ "$action" = uninstall ]; then
+    echo "removed $found symlink(s)."
+    if [ -f "$HOME/.claude/settings.json" ]; then
+      echo "Kept ~/.claude/settings.json. Check its hook paths before starting Claude Code."
+    fi
+  elif [ "$found" -eq 0 ]; then
+    echo "  (no links into this repo found)"
+  fi
+  exit 0
+fi
 
 # Git identity files (untracked, seeded once, never symlinked). .gitconfig
 # selects between them by directory, so a work machine never has to remember to
@@ -304,12 +416,11 @@ seed "$HOME/.gitconfig.local" '; Machine-local git overrides (untracked). Identi
 # --- tmux local overrides -------------------------------------------------
 # Sourced last by .tmux.conf (`source-file -q`), so it wins over everything
 # above it. Same reason as the git and shell files: .tmux.conf is a symlink
-# into a public repo. It is also where the platform split belongs — `y` pipes
-# to pbcopy and the URL picker calls `open`, both macOS-only.
+# into a public repo. Override the macOS clipboard command here on Linux.
 seed "$HOME/.tmux.conf.local" '# Machine-local tmux overrides (untracked), sourced last by ~/.tmux.conf.
 # Reload with prefix r. Examples:
 #   set -g status-position bottom
-#   bind -T copy-mode-vi y send-keys -X copy-pipe-and-cancel "wl-copy"   # Linux'
+#   set -s copy-command "wl-copy"   # Wayland, both y and D'
 
 # --- Shell secrets --------------------------------------------------------
 # Sourced by $ZDOTDIR/.zshenv. Deliberately in $HOME and not ~/.config/zsh —
@@ -335,6 +446,7 @@ fi
 # binds prefix g to page it. Nothing created it, so on a fresh machine the
 # first `tee ~/.cache/agent-logs/x.log` failed and prefix g just said "no agent
 # logs yet" forever.
+check_destination "$HOME/.cache/agent-logs/"
 mkdir -p "$HOME/.cache/agent-logs" && echo "ensured    $HOME/.cache/agent-logs"
 
 # --- Git hooks ------------------------------------------------------------
@@ -342,13 +454,17 @@ mkdir -p "$HOME/.cache/agent-logs" && echo "ensured    $HOME/.cache/agent-logs"
 # owns core.hooksPath, so a different hooks setup here is never clobbered.
 # Reversible with: git config --unset core.hooksPath
 chmod +x "$DOTFILES/.githooks/pre-commit" 2>/dev/null || true
-if git -C "$DOTFILES" rev-parse --git-dir >/dev/null 2>&1; then
-  existing="$(git -C "$DOTFILES" config --local --get core.hooksPath || true)"
-  if [ -z "$existing" ]; then
+if [ "$(git -C "$DOTFILES" rev-parse --show-toplevel 2>/dev/null)" = "$DOTFILES" ]; then
+  if existing=$(git -C "$DOTFILES" config --get core.hooksPath); then
+    if [ "$existing" != ".githooks" ]; then
+      echo "skip: core.hooksPath is already '$existing' — leaving it alone"
+    fi
+  elif [ "$?" -eq 1 ]; then
     git -C "$DOTFILES" config --local core.hooksPath .githooks
     echo "wired      core.hooksPath -> .githooks"
-  elif [ "$existing" != ".githooks" ]; then
-    echo "skip: core.hooksPath is already '$existing' — leaving it alone"
+  else
+    echo "error: could not read core.hooksPath" >&2
+    exit 1
   fi
 else
   echo "skip: $DOTFILES is not a git checkout — hooks not wired"   # a tarball; set -e would have aborted here
@@ -360,6 +476,7 @@ fi
   umask 077
   codex_home="${CODEX_HOME:-$HOME/.codex}"
   if [ ! -L "$codex_home" ]; then
+    check_destination "$codex_home/config.toml"
     mkdir -p "$codex_home"
     seed "$codex_home/config.toml" '[tui]
 vim_mode_default = true'
@@ -394,12 +511,7 @@ seed_claude_settings() (
   [ -e "$tmp" ] || echo "seeded     $dest"
 )
 
-link "$DOTFILES/.claude/CLAUDE.md"      "$HOME/.claude/CLAUDE.md"
 seed_claude_settings
-link_children "$DOTFILES/.claude/agents" "$HOME/.claude/agents"
-link_children "$DOTFILES/.claude/skills" "$HOME/.claude/skills"
-link_children "$DOTFILES/.claude/rules"  "$HOME/.claude/rules"    # path-scoped, load with matching files
-link_children "$DOTFILES/.claude/hooks"  "$HOME/.claude/hooks"    # scripts settings.json's hooks call
 chmod +x "$DOTFILES"/.claude/hooks/*.sh 2>/dev/null || true
 # A subagent or skill with bad frontmatter is skipped silently by Claude Code,
 # and `claude plugin validate` only understands plugin/marketplace manifests —
@@ -447,21 +559,6 @@ for d in "$DOTFILES"/.claude/skills/*/; do
   fi
 done
 [ "$frontmatter_ok" -eq 1 ] || echo "warn: some agents/skills have frontmatter problems (see above) — Claude Code skips those silently" >&2
-
-# --- herdr + omp -----------------------------------------------------------
-# Both directories are mostly runtime state (logs, sockets, session and
-# credential databases), so only the authored config files are linked, one at
-# a time. omp rewrites config.yml itself (/settings, omp config set), so
-# changes write through into this repo — review the
-# diff before committing. The herdr<->omp bridge in ~/.omp/agent/extensions is
-# herdr-managed (herdr integration install omp) and stays local.
-link "$DOTFILES/.config/herdr/config.toml" "$XDG_CONFIG_HOME/herdr/config.toml"
-link_review_tools
-for f in config.yml mcp.json AGENTS.md lsp.json dap.json; do
-  link "$DOTFILES/.omp/agent/$f" "$HOME/.omp/agent/$f"
-done
-link_children "$DOTFILES/.omp/agent/rules" "$HOME/.omp/agent/rules"
-link_ai_workflow
 
 echo ""
 echo "Done. Start a new shell (or run: exec zsh -l) to pick up the changes."
