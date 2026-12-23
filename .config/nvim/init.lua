@@ -1,4 +1,4 @@
--- Neovim 0.12+ init.lua
+-- Neovim nightly
 -- Built for a modern, low-bloat setup using vim.pack, native LSP, and a
 -- small set of plugins that earn their keep.
 
@@ -7,6 +7,9 @@ vim.loader.enable()
 vim.g.mapleader = " "
 vim.g.maplocalleader = "\\"
 vim.g.autoformat = true
+
+-- Match the filetypes used by gopls and Marksman. Leave generic .tmpl files alone.
+vim.filetype.add({ extension = { gotmpl = "gotmpl", mdx = "markdown.mdx" } })
 
 -- Disable built-ins we do not use. netrw is disabled because oil.nvim replaces it.
 for _, plugin in ipairs({
@@ -179,6 +182,7 @@ local ts_languages = {
   "css",
   "diff",
   "go",
+  "gotmpl",
   "html",
   "javascript",
   "jsdoc",
@@ -318,14 +322,14 @@ local function setup_gopls_on_save(client, bufnr)
 end
 
 local function ruff_format_opted_in(bufnr)
-  local dir = vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr))
-  if dir == "" then
+  local name = vim.api.nvim_buf_get_name(bufnr)
+  if name == "" then
     return false
   end
 
   local config = vim.fs.find({ "ruff.toml", ".ruff.toml", "pyproject.toml" }, {
     upward = true,
-    path = dir,
+    path = vim.fs.dirname(name),
     stop = vim.uv.os_homedir(),
   })[1]
   if not config then
@@ -395,6 +399,7 @@ local servers = {
     settings = {
       gopls = {
         gofumpt = true,
+        templateExtensions = { "gotmpl" },
         codelenses = {
           gc_details = false,
           generate = true,
@@ -527,11 +532,11 @@ vim.api.nvim_create_autocmd("PackChanged", {
     end
 
     local ok, ts = pcall(require, "nvim-treesitter")
-    if ok then
+    if ok and vim.fn.executable("tree-sitter") == 1 then
       -- update(), not install(): install() skips any language already on disk, so
       -- a plugin bump advanced the bundled queries while leaving the compiled
       -- parsers frozen. That skew is what broke the `diff` highlights query.
-      -- Async; the Makefile's headless recipes :wait() on _G.ts_pending so +qa
+      -- Async; the Makefile's headless recipes :pwait() on _G.ts_pending so +qa
       -- cannot cut a parser build short.
       _G.ts_pending = ts.update(ts_languages)
     end
@@ -559,7 +564,7 @@ vim.pack.add({
   -- Formatting
   { src = gh("stevearc/conform.nvim") },
 
-  -- Treesitter (main rewrite for Nvim 0.12+)
+  -- Treesitter (main branch)
   { src = gh("nvim-treesitter/nvim-treesitter"), version = "main" },
 
   -- Git
@@ -672,18 +677,15 @@ require("oil").setup({
   },
 })
 
--- fzf-lua's require pulls in fzf-lua.config eagerly (~15ms) and is only needed
--- once a picker is invoked, so defer require + setup off the startup path. The
--- keymaps below call require("fzf-lua")[name] on demand via lazy_fzf; a picker
--- fired later finds setup already applied. Between startup and this scheduled
--- tick, vim.ui.select falls back to the builtin selector for a few ms.
+-- fzf-lua starts an RPC server on require. Wait for an actual UI so headless
+-- jobs without pickers don't open a socket or need to reap workers at exit.
 local function lazy_fzf(name)
   return function(...)
     return require("fzf-lua")[name](...)
   end
 end
 
-vim.schedule(function()
+local function setup_fzf()
   local fzf = require("fzf-lua")
   local fzf_actions = require("fzf-lua.actions")
 
@@ -748,17 +750,25 @@ vim.schedule(function()
     oldfiles = { include_current_session = true },
   })
   fzf.register_ui_select()
-end)
+end
+
+vim.api.nvim_create_autocmd("UIEnter", {
+  group = augroup("fzf_setup"),
+  once = true,
+  callback = vim.schedule_wrap(setup_fzf),
+})
 
 -- fzf-lua runs previews and actions through headless `nvim -l .../fzf-lua/rpc.lua`
 -- workers, but *fzf* spawns them, not us, so we hold no job handle to stop them.
 -- They block in a libuv loop with no signal handler (SIGTERM is ignored) and exit
 -- only on EOF from this instance -- so anything still alive when we go away
 -- reparents to PID 1 and lingers. Reap our own descendants on the way out.
--- Fires on :q, pane close (SIGHUP) and SIGTERM; a SIGKILL/crash still strays,
--- sweep those by hand with `pkill -9 -f 'fzf-lua/.*\.lua'`.
 local function fzf_descendants(pid, acc)
-  for _, child in ipairs(vim.api.nvim_get_proc_children(pid) or {}) do
+  local ok, children = pcall(vim.api.nvim_get_proc_children, pid)
+  if not ok then
+    return acc
+  end
+  for _, child in ipairs(children) do
     acc[#acc + 1] = child
     fzf_descendants(child, acc)
   end
@@ -768,6 +778,9 @@ end
 vim.api.nvim_create_autocmd("VimLeavePre", {
   group = augroup("fzf_reap"),
   callback = function()
+    if not vim.g.fzf_lua_server then
+      return
+    end
     local pids = fzf_descendants(vim.uv.os_getpid(), {})
     if #pids == 0 then
       return
@@ -775,9 +788,9 @@ vim.api.nvim_create_autocmd("VimLeavePre", {
     local ps = { "ps", "-o", "pid=,command=", "-p", table.concat(pids, ",") }
     for _, line in ipairs(vim.fn.systemlist(ps)) do
       local pid, cmd = line:match("^%s*(%d+)%s+(.*)$")
-      -- only ever touch processes whose argv names an fzf-lua script, so a
-      -- nested `:terminal` nvim is never a candidate
-      if pid and cmd:match("fzf%-lua/[a-z]+%.lua") then
+      -- Editing an fzf-lua source file in a nested terminal isn't a worker.
+      local worker = cmd and cmd:match(" %-u NONE %-l .-/fzf%-lua/(%a+)%.lua ")
+      if worker == "rpc" or worker == "spawn" then
         pcall(vim.uv.kill, tonumber(pid), 9)
       end
     end
@@ -962,7 +975,7 @@ vim.lsp.enable(vim.tbl_keys(servers))
 local conform = require("conform")
 local conform_util = require("conform.util")
 
-local prettier_root = conform_util.root_file({
+local prettier_configs = {
   ".prettierrc",
   ".prettierrc.json",
   ".prettierrc.yml",
@@ -977,8 +990,9 @@ local prettier_root = conform_util.root_file({
   "prettier.config.cjs",
   "prettier.config.mjs",
   "prettier.config.ts",
-})
+}
 
+local prettier_root = conform_util.root_file(prettier_configs)
 local prettier = { "prettierd", "prettier", stop_after_first = true }
 
 conform.setup({
@@ -1001,10 +1015,17 @@ conform.setup({
     html = prettier,
     yaml = prettier,
     markdown = prettier,
+    ["markdown.mdx"] = prettier,
     graphql = prettier,
   },
   format_on_save = function(bufnr)
     if not autoformat_enabled(bufnr) then
+      return
+    end
+    -- A project without a Prettier config opted out. Keep warnings for
+    -- projects that opted in but have no working formatter.
+    local formatters = conform.list_formatters_for_buffer(bufnr)
+    if #formatters == 0 or (vim.tbl_contains(formatters, "prettier") and not vim.fs.root(bufnr, prettier_configs)) then
       return
     end
     return { timeout_ms = 3000, lsp_format = "never" }
@@ -1026,8 +1047,11 @@ do
   local missing = vim.tbl_filter(function(lang)
     return not installed[lang]
   end, ts_languages)
-  if #missing > 0 then
-    _G.ts_pending = ts.install(missing)
+  if #missing > 0 and vim.fn.executable("tree-sitter") == 0 then
+    vim.notify("Install the tree-sitter CLI to build missing parsers", vim.log.levels.ERROR)
+  elseif #missing > 0 then
+    -- install() would repeat the broader check and skip query-only languages.
+    _G.ts_pending = ts.install(missing, { force = true })
   end
 end
 
@@ -1046,7 +1070,11 @@ vim.api.nvim_create_autocmd("FileType", {
     end
 
     pcall(vim.treesitter.start, ev.buf, lang)
-    vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+    -- Keep the filetype's indenter when a parser only provides highlighting.
+    local valid, indents = pcall(vim.treesitter.query.get, lang, "indents")
+    if valid and indents then
+      vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+    end
   end,
 })
 
@@ -1223,7 +1251,7 @@ map("n", "grt", lazy_fzf("lsp_typedefs"), { desc = "LSP Type Definitions" })
 map("n", "gO", lazy_fzf("lsp_document_symbols"), { desc = "Document Symbols" })
 map("n", "gd", lazy_fzf("lsp_definitions"), { desc = "Goto Definition" })
 map("n", "gD", vim.lsp.buf.declaration, { desc = "Goto Declaration" })
-map("n", "<leader>ws", lazy_fzf("lsp_live_workspace_symbols"), { desc = "Workspace Symbols" })
+map("n", "<leader>fs", lazy_fzf("lsp_live_workspace_symbols"), { desc = "Workspace Symbols" })
 map({ "n", "v" }, "<leader>cf", function()
   conform.format({ async = false, lsp_format = "fallback" })
 end, { desc = "Format Buffer" })
@@ -1373,7 +1401,7 @@ map("n", "<leader>o", function()
     vim.bo[buf].swapfile = false
     vim.bo[buf].filetype = "log"
 
-    vim.api.nvim_buf_set_name(buf, "[Shell] " .. cmd)
+    vim.api.nvim_buf_set_name(buf, ("[Shell %d] %s"):format(buf, cmd))
     run_shell_command(buf, cmd)
 
     vim.keymap.set("n", "q", "<cmd>close<CR>", { buf = buf, silent = true, desc = "Quit buffer" })
@@ -1387,9 +1415,7 @@ end, { desc = "Run Shell Command" })
 vim.api.nvim_create_autocmd("TextYankPost", {
   group = augroup("highlight_yank"),
   callback = function()
-    -- Neovim 0.12 uses the earlier name.
-    local highlight = vim.hl.hl_op or vim.hl.on_yank
-    highlight({ timeout = 150 })
+    vim.hl.hl_op({ timeout = 150 })
   end,
 })
 
@@ -1403,8 +1429,8 @@ vim.api.nvim_create_autocmd("VimResized", {
   end,
 })
 
--- Restore cursor position on reopen
-vim.api.nvim_create_autocmd("BufReadPost", {
+-- Wait for filetype detection before deciding whether to restore the cursor.
+vim.api.nvim_create_autocmd("BufWinEnter", {
   group = augroup("last_location"),
   callback = function(ev)
     if vim.tbl_contains({ "gitcommit", "gitrebase" }, vim.bo[ev.buf].filetype) or vim.b[ev.buf].last_loc then
@@ -1578,25 +1604,30 @@ local function flash_jump(opts)
     })
   end
 
+  local labels = multiline and flash_labels_multi or flash_labels_line
   local matches = {}
 
   if multiline then
     local view = vim.fn.winsaveview()
-    local top = view.topline - 1
-    local bottom = math.min(top + vim.api.nvim_win_get_height(0), vim.api.nvim_buf_line_count(0))
-
-    for li, line in ipairs(vim.api.nvim_buf_get_lines(0, top, bottom, false)) do
-      local arow = top + li - 1
-      -- plain find, not byte-at-a-time: getcharstr() returns whole characters, so
-      -- a multi-byte one never equals a single-byte sub(i, i).
-      local init = 1
-      while true do
-        local s = line:find(char, init, true)
-        if not s then
-          break
+    local lnum, bottom = view.topline, vim.fn.line("w$")
+    -- Closed folds occupy one screen row. Skip their contents without
+    -- loading them, and keep off-screen columns from consuming labels.
+    while lnum <= bottom and #matches < #labels do
+      local folded = vim.fn.foldclosedend(lnum)
+      if folded ~= -1 then
+        lnum = folded + 1
+      else
+        local line = vim.fn.getline(lnum)
+        local init = view.leftcol > 0 and vim.fn.virtcol2col(0, lnum, view.leftcol + 1) or 1
+        while #matches < #labels do
+          local s = line:find(char, init, true)
+          if not s or vim.fn.screenpos(0, lnum, s).row == 0 then
+            break
+          end
+          table.insert(matches, { lnum - 1, s - 1 })
+          init = s + #char
         end
-        table.insert(matches, { arow, s - 1 })
-        init = s + #char
+        lnum = lnum + 1
       end
     end
   else
@@ -1605,24 +1636,19 @@ local function flash_jump(opts)
       return
     end
 
-    -- col is a 0-based byte offset, so the char under the cursor sits at 1-based
-    -- index col+1; forward search must start one past it (col+2) to skip it, the
-    -- way native `f` does. Backward searches [1, col].
-    local start_col = backward and 1 or (col + 2)
-    local end_col = backward and col or #line
-
-    local init = start_col
-    while true do
-      local s = line:find(char, init, true)
-      if not s or s > end_col then
+    -- Search outwards from the cursor, stopping when we run out of labels.
+    -- Reverse both byte strings for F so multibyte characters match intact.
+    local needle, init = char, col + 2
+    if backward then
+      line, needle, init = line:sub(1, col):reverse(), char:reverse(), 1
+    end
+    while #matches < #labels do
+      local s, e = line:find(needle, init, true)
+      if not s then
         break
       end
-      if backward then
-        table.insert(matches, 1, { row, s - 1 })
-      else
-        table.insert(matches, { row, s - 1 })
-      end
-      init = s + #char
+      table.insert(matches, { row, backward and col - e or s - 1 })
+      init = e + 1
     end
   end
 
@@ -1636,24 +1662,14 @@ local function flash_jump(opts)
     return
   end
 
-  local labels = multiline and flash_labels_multi or flash_labels_line
-
   for i, match in ipairs(matches) do
-    if i <= #labels then
-      local label = labels:sub(i, i)
-
-      vim.api.nvim_buf_set_extmark(0, flash_ns, match[1], match[2], {
-        end_col = match[2] + 1,
-        hl_group = "FlashMatch",
-        priority = 4096,
-      })
-
-      vim.api.nvim_buf_set_extmark(0, flash_ns, match[1], match[2], {
-        virt_text = { { label, "FlashLabel" } },
-        virt_text_pos = "overlay",
-        priority = 4097,
-      })
-    end
+    vim.api.nvim_buf_set_extmark(0, flash_ns, match[1], match[2], {
+      end_col = match[2] + #char,
+      hl_group = "FlashMatch",
+      virt_text = { { labels:sub(i, i), "FlashLabel" } },
+      virt_text_pos = "overlay",
+      priority = 4097,
+    })
   end
 
   vim.cmd.redraw()
