@@ -13,8 +13,11 @@
 -- Verbose error reports.
 \set VERBOSITY verbose
 
--- Use a separate history file per-database.
-\set HISTFILE ~/.psql_history- :HOST - :DBNAME
+-- A Unix socket host is a directory. Pass the suffix as data to keep
+-- slashes out of the filename and connection names out of the shell code.
+\setenv PSQL_HISTORY_SUFFIX :HOST-:DBNAME
+\set HISTFILE ~/.psql_history- `printf '%s' "$PSQL_HISTORY_SUFFIX" | tr / _`
+\setenv PSQL_HISTORY_SUFFIX
 
 -- If a command is run more than once in a row, only store it once in the
 -- history.
