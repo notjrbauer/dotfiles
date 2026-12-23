@@ -57,7 +57,7 @@ Approval for one action is **not** standing approval for the next. Re-ask.
 - **Act when you have enough to act.** Take the sensible default and say which
   one; save questions for choices that change the outcome.
 - **Verify before you claim.** Run the project's own gate (`scripts/verify` /
-  `npm verify` / `make verify`) rather than ad-hoc spot checks.
+  `npm run verify` / `make verify`) rather than ad-hoc spot checks.
 - **One-off work gets the direct path.** No wrappers, verifiers, or automation
   until a concrete blocker or a repeated need earns them.
 - **Temp files go to a scratch dir**, never the repo. Agent logs and command
@@ -77,6 +77,14 @@ Use Claude Code by default for approved Slack, Notion, and Linear reads unless t
 A headless lookup can pass the exact read operation with `--allowedTools`, such as `mcp__notion__notion-fetch` for a page URL or `mcp__linear-server__get_issue` for an issue ID.
 
 A request to check a named source covers that read. Follow workspace approval rules for additional access and ask before posting or changing anything.
+
+## EchoSpool
+
+When explicitly asked for EchoSpool, load the shared `echospool` skill.
+Use `echospool agent` for repository reviews. Fable 5.2 xhigh runs in
+native Claude Code. OMP can call it through EchoSpool. Recover existing
+agent tasks with `echospool agent pickup` and the original caller, workflow
+and step. Use `echospool demand task ID` for older demand and snapshot tasks.
 
 ## Terminal workflows
 

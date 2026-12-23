@@ -15,25 +15,97 @@ and `~/.claude/skills/echospool` for Claude Code. The launcher is linked at
 `~/.local/bin/herdr-echospool`. Existing real files and foreign symlinks receive
 the installer's normal backup treatment. Rerunning keeps existing correct links.
 
-## Review selected files
+## Review a working tree
 
-Install the command-line tools from the sibling checkout. Keep Kafka running.
+Install one CLI from the sibling checkout. Keep Kafka running and sign in to
+the requested native client. From Codex, Claude Code or OMP, ask “Use EchoSpool
+with Fable 5.2 xhigh to review this working tree and verify the findings.”
+The shared skill sends one brief. The reviewer can list, search and read the
+screened checkout. Fable runs through native Claude Code. OMP can be the caller.
 
 ```sh
-(cd ../echospool && GOBIN="$HOME/.local/bin" go install ./cmd/echospool ./cmd/echospool-demand)
-echospool-demand status
+(cd ../echospool && GOBIN="$HOME/.local/bin" go install ./cmd/echospool)
+echospool providers
+echospool agent -preview
 ```
 
-Ask “Use EchoSpool with Fable 5.2 to review this repo.” The caller selects
-relevant changes and tests and requests one review. The installer also links
-`echospool-snapshot` for a bounded set of source files. Its default preview
-lists selected paths and sizes locally. Only the send step uses Kafka and
-the model. The result returns to the requesting client.
+Inspect the selected files and exclusions. Use `-include-untracked` for both
+preview and submission if approved new files belong in scope. Kafka retains exchanges.
+The provider can receive the selected contents and charge for turns.
+
+Use the preview's `revision` and your actual caller label (`codex`, `claude`
+or `omp`). The default reviewer is native Claude Code with Fable 5.2 at
+`xhigh`. OMP is only a caller for Fable. For native Codex add
+`-runtime codex -model ID` and choose a supported effort.
+
+```sh
+echospool agent -caller codex -workflow dotfiles-123 -step inspect \
+  -revision "$revision" -async 'Trace startup. Check shortcuts and cite reproducible bugs.'
+echospool agent pickup -caller codex -workflow dotfiles-123 -step inspect
+```
+
+The first request starts the shared receiver. To recover an existing task,
+run only the pickup command with its original caller, workflow and step.
+Pickup still works after idle shutdown. Answer a question in a new step with `-task ID -context ID` on
+the same workflow and revision. For a follow-up after completion, keep
+`-context ID` and omit `-task`. Check uncertain sends before retrying.
+
+[Agent activity](http://127.0.0.1:18082/#activity) shows local receipts,
+native activity and matching exchanges. A heartbeat only confirms a receiver
+sample. Look for a completed task and verify its answer locally. A specialist
+team requires an explicit private plan. See `docs/specialist-teams.md` in
+the EchoSpool checkout.
+
+## Review selected files
+
+Use this route for an explicit selection, legacy task or batch audit.
+For an ordinary repository review, use [the workspace workflow](#review-a-working-tree).
+
+`echospool demand` manages the same receiver. Older `echospool-demand`
+launchers can point to the CLI. Keep one receiver on the shared Kafka
+route. If port 18087 is busy, check the original `XDG_STATE_HOME` and
+port settings. Use `echospool demand task ID` for existing snapshot and
+text tasks. Avoid resending them through the new command.
+
+The installer links `echospool-snapshot` when the checkout provides it.
+For a focused review, `demand delegate` accepts up to 1 MiB on stdin.
+Check the brief before sending it. Kafka records the exchange and Anthropic
+receives the text. Exclude credentials and private material.
+
+```sh
+echospool demand delegate -caller codex -workflow dotfiles-123 \
+  -step shell -skill code-review -async < approved-shell.txt
+echospool demand task TASK_ID
+```
+
+For an explicit file-by-file audit, check that `echospool demand ensure` reports `RepositoryTools: true`.
+The helper runs one paid `repo-review` task per batch. Each can use Glob,
+Grep and Read across a temporary copy of **all** selected files.
+
+```sh
+brief='Review the working tree for reproducible defects and missing tests.'
+selection=(--repo "$PWD" --full-repo --include-untracked)
+printf '%s' "$brief" | echospool-snapshot "${selection[@]}"
+printf '%s' "$brief" | echospool-snapshot "${selection[@]}" --show-batch 1
+```
+
+Inspect every batch, the exclusions and the task count. Add `--exclude`
+patterns as needed and preview again. After approval, use the preview's
+SHA-256, the actual caller and a unique workflow ID.
+
+```sh
+digest='paste-the-approved-preview-sha256-here'
+printf '%s' "$brief" | echospool-snapshot "${selection[@]}" \
+  --send "$digest" --caller codex --workflow dotfiles-123 --step audit
+```
+
+Repeat the identical command to resume. Check `coverage.json` for completed
+line ranges and exclusions, then verify the findings in `findings.md`.
 
 Ask for a scout when you want a path traced with file and line references.
 A separate scout before a review costs another model turn. For snapshot
 examples, see “Review files or trace a code path” in the EchoSpool README.
-The receiver stops after ten idle minutes. The next request or result lookup
+The receiver stops after ten idle minutes. The next request or legacy task lookup
 restarts it. An empty inbox roster is normal.
 
 On macOS, follow “Inspect a conversation” in the EchoSpool README. Run the
@@ -44,7 +116,7 @@ The login service saves metadata only. Use `--no-text` to hide live text.
 ## Find a peer by skill
 
 Ask “Use EchoSpool to find a Go reviewer for this diff and its tests. Verify
-the findings locally.” OMP finds the shared caller skill in `~/.claude/skills`.
+the findings locally.” OMP also discovers the shared caller skill in `~/.agents/skills`.
 The caller reads live Agent Cards from configured origins and selects a peer
 that advertises the requested skill. To see what is available, run these
 metadata-only commands.

@@ -14,6 +14,7 @@
 
 ## Planning, delegation, and review
 
+- For requested EchoSpool repository reviews, load the shared `echospool` skill and use `echospool agent -caller omp`. Fable 5.2 xhigh runs in native Claude Code. OMP is only the caller. Never run Fable as an OMP worker or panelist. Resume with `echospool agent pickup` using the original caller, workflow and step. Recover older demand and snapshot tasks with `echospool demand task ID`.
 - When a task spans checkouts, load the shared parent instructions once. Before working in a new checkout, load any additional rules that apply there. Reuse instructions already in context unless they change. Pass the applicable approval requirements to any workers. Obtain required approval even when a tool or hook can run without an OMP prompt.
 - OMP recalls memory by launch directory. For work across repositories, start in the primary checkout and include the others with `--add-dir`. If a separate session starts in another checkout, give it the relevant decisions and file paths.
 - Use `implementation-agent` (`@code`, Sol) for bounded implementation with known ownership and acceptance criteria; `sonic` for mechanical edits and `scout` for bounded investigation. Reserve `judgment-agent` (`@judgment`, Astra) for unresolved design, concurrency, or subtle algorithms. Crossing file or language boundaries alone does not require a judgment worker once the interfaces and invariants are settled.

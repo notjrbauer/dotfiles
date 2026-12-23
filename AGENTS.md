@@ -51,14 +51,19 @@ it. `install.sh` is idempotent, and moves a pre-existing real file to
 - **The Brewfile is curated by hand.** Never `brew bundle dump` — it re-adds
   transitive deps, re-pins `terraform` to the disabled core formula, and
   resurrects removed tools.
-- **`brew "mas"` is the CLI only.** The App Store apps went in `5e98061`;
-  there are no `mas` entries by design.
+- **Keep App Store apps out of the Brewfile.** They went in `5e98061`.
+  The `mas` CLI was removed separately in `56cdc6f`.
 
 The rest of the Brewfile lore (tap trust, `lkctl` needing `cockroach`) is
 documented in the Brewfile itself, and the neovim nightly-vs-brew split in
 `bootstrap.sh`. Read them there.
 
 ## The specialists
+
+For an explicit EchoSpool review, load the shared `echospool` skill and
+follow the [workspace review and pickup instructions](docs/echospool.md#review-a-working-tree).
+Use `echospool agent` for repository reviews. Fable 5.2 xhigh runs in
+native Claude Code with OMP supported only as a caller.
 
 Use the [agent and skill roster](.claude/agents/README.md) to find a reviewer,
 a path-scoped rule or the source of a shared skill. The roster also covers

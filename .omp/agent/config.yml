@@ -4,6 +4,7 @@ task:
   showResolvedModelBadge: true
   disabledAgents:
     - panel-deepseek
+    - panel-fable
   isolation:
     apply: false
     enabled: true
@@ -32,7 +33,6 @@ modelRoles:
   smol: openai-codex/gpt-6-luna:low
   panel_opus: anthropic/claude-opus-5-5:high
   panel_sol: openai-codex/gpt-6.2-sol:high
-  panel_fable: anthropic/claude-fable-5-2:high
   fast: openai-codex/gpt-6-luna:low
 symbolPreset: nerd
 theme:

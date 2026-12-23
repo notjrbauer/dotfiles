@@ -3,7 +3,7 @@
 What lives under `.claude/` and why each piece has the shape it does.
 Everything here is version-controlled and symlinked into `~/.claude/` **one
 entry at a time** (`link_children` in `install.sh`) — `agents/*`, `rules/*`,
-`skills/*` — so anything installed there later stays on this machine instead
+`skills/*` and `hooks/*` — so anything installed there later stays on this machine instead
 of landing in a public repo.
 
 ## Where to edit
@@ -13,7 +13,7 @@ of landing in a public repo.
 | Find where a dotfile belongs or test a change in this repo | [Repository conventions](../../AGENTS.md) cover placement and installation. [verify-project](../../.agents/skills/verify-project/SKILL.md) lists the checks for each kind of change. |
 | Change a personal workflow shared across repos | [Personal skills](../skills/). OMP also reads `~/.claude/skills`. Selected skills, such as `file-artifacts`, have an additional link in `~/.agents/skills`. |
 | Change a reviewer's instructions or OMP tool access | Edit the brief in this directory for review behavior. Edit the [OMP adapter](../../.omp/agent/agents/README.md) for OMP tools and model selection. |
-| Review selected files or trace a code path with EchoSpool | The shared caller starts a reviewer on demand. [Review and scout workflows](../../docs/echospool.md#review-selected-files) |
+| Review a checkout with EchoSpool | Use the [shared workspace review](../../docs/echospool.md#review-a-working-tree). For an existing task, use pickup with its original IDs. |
 
 ## Choosing a rule, skill or subagent
 
@@ -56,7 +56,7 @@ the procedures here and supply OMP model roles and tool names.
 | `go.md` | `**/*.go`, `**/go.mod` |
 | `lua.md` | `**/*.lua`, `**/nvim/**` (Lua language + a Neovim API section) |
 | `frontend.md` | `**/*.{ts,tsx,js,jsx,svelte,vue}` |
-| `shell.md` | `**/*.sh`, `**/*.bash`, `**/*.zsh`, `**/.zsh*`, `**/bin/**` |
+| `shell.md` | `**/*.sh`, `**/*.bash`, `**/*.zsh`, `**/.zsh*`, `**/.zprofile`, `**/.githooks/**`, `**/githooks/**`, `**/.config/tmux/**`, `**/.config/ghostty/backdrop`, `**/bin/**` |
 | `docker.md` | `**/Dockerfile*`, `**/*.dockerfile`, `**/docker-compose*.y*ml`, `**/compose.y*ml` |
 | `docs.md` | `docs/**`, `**/README.md`, `**/runbooks/**`, `**/adr/**` |
 
