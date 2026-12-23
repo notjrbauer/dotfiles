@@ -1,7 +1,7 @@
 # ~/.config/herdr/config.toml — herdr (agent multiplexer) settings.
 #
-# Only this file is tracked; the rest of ~/.config/herdr is runtime state (logs,
-# sockets, session snapshots). Keys left at herdr's default are omitted —
+# The installer links this file and pickr.toml. Logs, sockets and session
+# snapshots stay local. Keys left at herdr's default are omitted —
 # `herdr --default-config` prints them. Check with `herdr config check`.
 onboarding = false
 
@@ -11,8 +11,8 @@ onboarding = false
 delivery = "system"
 
 # One sound for done and needs-attention. Relative paths resolve from this
-# file's directory, so the clip lives in ~/.config/herdr/sounds/ (untracked:
-# only config.toml is linked from the dotfiles repo). No ~ expansion here.
+# file's directory, so the clip lives in ~/.config/herdr/sounds/ (untracked).
+# No ~ expansion here.
 # The same file backs the Claude-in-tmux alert in .config/tmux/tmux-agent-state.
 # Herdr accepts mp3 only. Missing file = herdr's default sound.
 [ui.sound]

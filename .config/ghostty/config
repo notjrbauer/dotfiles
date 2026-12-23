@@ -98,7 +98,7 @@ unfocused-split-opacity = 0.65
 # $SHELL follows the user's login shell on both Homebrew architectures.
 # Roll the backdrop for the next launch; config is read before this runs.
 # Ghostty prefixes this with `exec -l` on macOS, so keep both steps inside sh.
-command = shell:/bin/sh -c '"$HOME/.config/ghostty/backdrop" >/dev/null 2>&1; exec "$SHELL" -l'
+command = shell:/bin/sh -c '"${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/backdrop" >/dev/null 2>&1; exec "$SHELL" -l'
 
 # Detection reads the command's filename, which is now `sh`, not a shell it
 # knows how to inject into — so name the scheme explicitly or the features
@@ -130,8 +130,8 @@ bell-features = attention,title,border
 
 # ---------------------------------------------------------------------------
 # Keybindings  (config/bindings.lua: SUPER-side chords only)
-# tmux owns the C-a layer (.tmux.conf: prefix C-a, prefix h/j/k/l, sticky
-# resize table, copy mode) plus bare C-h/j/k/l pane navigation — so Ghostty
+# tmux owns the C-a layer (prefix h/j/k/l, resize keys, copy mode)
+# plus bare C-h/j/k/l pane navigation, so Ghostty
 # deliberately binds NO ctrl keys. A ctrl+a>... leader here would swallow the
 # tmux prefix (wezterm needed the C-a C-a double-tap for exactly that reason).
 # Splits/tabs below are native Ghostty, for use outside tmux.

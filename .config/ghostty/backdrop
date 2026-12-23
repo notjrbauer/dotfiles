@@ -8,7 +8,7 @@
 # with its reload_config keybind (default: super+shift+,) to apply.
 set -eu
 
-dir="${1:-$HOME/.config/wezterm/backdrops}"
+dir="${1:-${XDG_CONFIG_HOME:-$HOME/.config}/wezterm/backdrops}"
 out="$HOME/.cache/ghostty/backdrop-image"
 
 # Ghostty 1.3 only decodes PNG and JPEG. srand() alone seeds from whole

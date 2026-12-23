@@ -29,9 +29,7 @@ function BackDrops:set_images()
   return self
 end
 
----Pick a random image. Lua 5.4's math.random(0) raises "interval is empty",
----which would take the whole config down and leave wezterm on its defaults —
----an empty backdrops dir just means no image.
+---An empty backdrops directory leaves the theme background in place.
 function BackDrops:random()
   if #self.images > 0 then
     self.current_idx = math.random(#self.images)

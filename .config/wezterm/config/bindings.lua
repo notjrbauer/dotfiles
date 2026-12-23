@@ -1,11 +1,11 @@
 local wezterm = require('wezterm')
 local act = wezterm.action
 
--- macOS only (the Brewfile and launch.lua are), so SUPER is Cmd.
+-- SUPER is Cmd on macOS. Keep Ctrl chords available to terminal applications.
 local mod = { SUPER = 'SUPER', SUPER_REV = 'SUPER|CTRL' }
 
 -- SUPER-side chords only — tmux owns the C-a layer (.tmux.conf: prefix C-a,
--- prefix h/j/k/l, sticky resize table, copy mode) plus bare C-h/j/k/l pane
+-- prefix h/j/k/l, resize keys, copy mode) plus bare C-h/j/k/l pane
 -- navigation. No LEADER here: a wezterm leader on C-a would swallow the tmux
 -- prefix and force the old C-a C-a double-tap. Same layering as ghostty
 -- (.config/ghostty/config), so both terminals feel identical over tmux.
