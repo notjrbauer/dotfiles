@@ -11,6 +11,7 @@ human-decision queue, and git hooks that keep all three honest.
 ```
 README.md                              # what the project IS (vision/overview)
 AGENTS.md                              # how we work here (the centerpiece)
+CLAUDE.md                              # imports AGENTS.md for Claude Code
 docs/decisions.md                      # append-only ADR log — the "why"
 project/journal/                       # per-session history (append-only)
 project/brainstorms/                   # discovery captures
@@ -35,11 +36,10 @@ project/human-in-the-loop/QUEUE.md     # design forks only a human can rule on
 
 The installer:
 
-- copies template files **without clobbering** ones you've already
-  edited (safe to re-run),
-- installs/updates the managed hooks in `.githooks/`,
-- sets `git config core.hooksPath .githooks` (skips if you already point
-  it elsewhere).
+- skips existing template files and directories reached through symlinks,
+- backs up replaced hooks in `.githooks/` as `<name>.bak.<timestamp>`,
+- sets `core.hooksPath` to `.githooks` for this repo. If Git already points
+  elsewhere or `.githooks` is a symlink, it skips hook setup entirely.
 
 Then edit `AGENTS.md` to name the project and prune anything that
 doesn't apply.
@@ -48,8 +48,9 @@ doesn't apply.
 
 The hooks look for a verify target in this order and run the first hit:
 `scripts/verify` (executable) → npm `"verify"` script → Makefile
-`verify:` target. If none exists yet the gate is skipped with a notice,
-so a fresh repo isn't blocked. Keep verify **fast** (typecheck + tests +
+`verify:` target. If none exists yet the gate is skipped with a notice.
+A broken `scripts/verify` link or an unreadable npm configuration that
+mentions `"verify"` stops the gate. Keep verify **fast** (typecheck + tests +
 build); `pre-push` runs it with `VERIFY_FULL=1` for a fuller lane your
 script can branch on.
 

@@ -23,7 +23,8 @@ with your self-picked default, apply the default, and mark the ADR
 ## D-001 — Adopt AGENTS.md working conventions  (YYYY-MM-DD)
 
 **Decision:** This repo adopts the conventions in `AGENTS.md`:
-autonomous small commits, journal + verify + attribution git hooks,
+autonomous small commits, a session journal by convention, Git hooks for
+verification and attribution,
 logic/IO separation, tests-that-can-go-RED, durable docs, and the
 human-in-the-loop queue for design forks.
 **Why:** A portable, proven working system for long-horizon agentic

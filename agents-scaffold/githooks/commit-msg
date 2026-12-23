@@ -10,12 +10,11 @@ msgfile="$1"
 msg=$(sed -n '/^# ------------------------ >8 ------------------------$/q;p' "$msgfile" \
 	| git stripspace --strip-comments)
 
-# Reject the AI Co-Authored-By trailer and "Generated with" banners —
-# these are never wanted here.
-# Any trailer naming an AI, not only Co-Authored-By: a Signed-off-by for
-# "Claude", or a Gemini/Codex co-author, is the same attribution by another
-# header. noreply@anthropic.com is the address every Claude trailer carries.
-if printf '%s\n' "$msg" | grep -qiE '^(Co-Authored-By|Signed-off-by|Reviewed-by|Assisted-by):.*(claude|anthropic|gpt|openai|codex|copilot|cursor|gemini|google\.com|devin|aider|windsurf|noreply@)'; then
+# Block agent identities on authorship and review trailers. A human name
+# such as Devin Lee or a google.com address alone is not a bot identity.
+agents='claude(code)?|anthropic|(chat)?gpt|openai|codex|(github)?copilot|cursor|gemini|aider|windsurf'
+if printf '%s\n' "$msg" | grep -iE '^(Co-Authored-By|Signed-off-by|Reviewed-by):' \
+	| grep -qiE "([^[:alnum:]]($agents)([^[:alpha:]]|$)|[^[:alnum:]]devin([[:space:]]*<|\[bot\]|$)|noreply@)"; then
 	echo "commit-msg: no AI attribution trailer — the owner attributes manually."
 	exit 1
 fi
@@ -26,8 +25,8 @@ fi
 
 # Attribution is optional and owner-added. If an Assisted-by trailer is
 # present, both parts must be non-empty:  Assisted-by: NAME:MODEL
-if printf '%s\n' "$msg" | grep -qiE '^Assisted-by:' \
-	&& ! printf '%s\n' "$msg" | grep -qiE '^Assisted-by: .+:.+'; then
+if printf '%s\n' "$msg" | grep -i '^Assisted-by:' \
+	| grep -qivE '^Assisted-by: [^:[:space:]][^:]*:[^:[:space:]][^:]*$'; then
 	echo "commit-msg: malformed 'Assisted-by:' trailer."
 	echo "  expected  Assisted-by: AGENT_NAME:MODEL_VERSION"
 	exit 1

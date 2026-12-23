@@ -5,14 +5,14 @@
 # project's verify script decides what that means).
 run_verify() {
 	root=$(git rev-parse --show-toplevel)
-	if [ -x "$root/scripts/verify" ]; then
+	if [ -f "$root/scripts/verify" ] && [ -x "$root/scripts/verify" ]; then
 		echo "verify: scripts/verify"
 		"$root/scripts/verify"
 		return $?
-	elif [ -e "$root/scripts/verify" ]; then
+	elif [ -e "$root/scripts/verify" ] || [ -L "$root/scripts/verify" ]; then
 		# A verify script that exists but is not executable is a gate that
 		# silently stopped gating. Refuse rather than fall through.
-		echo "verify: scripts/verify exists but is not executable — chmod +x it." >&2
+		echo "verify: scripts/verify must point to an executable file." >&2
 		return 1
 	fi
 	# node check, not grep: '"verify"' matches deps or other scripts' bodies
@@ -26,10 +26,14 @@ run_verify() {
 			echo "verify: package.json mentions \"verify\" but node is not on this hook's PATH — refusing to skip the gate." >&2
 			return 1
 		fi
-		if node -e 'process.exit(require(process.argv[1]).scripts?.verify ? 0 : 1)' "$root/package.json"; then
+		# Only a successful parse can establish that the script is absent.
+		if node -e 'const p = require(process.argv[1]); process.exit(p.scripts && p.scripts.verify ? 0 : 3)' "$root/package.json"; then
 			echo "verify: npm run verify"
 			( cd "$root" && npm run --silent verify )
 			return $?
+		elif [ "$?" -ne 3 ]; then
+			echo "verify: could not inspect package.json" >&2
+			return 1
 		fi
 	fi
 	if [ -f "$root/Makefile" ] && grep -qE '^verify:' "$root/Makefile"; then
