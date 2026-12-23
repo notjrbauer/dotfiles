@@ -20,25 +20,14 @@ out=''
 lint_shell() { have shellcheck || return 0; d=$(shellcheck -x -f gcc "$f" 2>&1) || out="shellcheck:
 $d"; }
 
-# Prose red flags for docs, mirroring the simple-english skill's own self-check
-# so its "please self-check" request becomes a guarantee on every doc write.
-# ADVISORY only — a grep cannot tell prose from a quoted error, so it is a nudge,
-# not a verdict. Fenced code blocks are blanked first (kept as empty lines so the
-# reported line numbers still match the file), because a code example legitimately
-# holds semicolons and "has been".
-#
-# DELIBERATELY NOT flagged: the em-dash and the ", <verb>ing" continuation. The
-# skill bans em-dashes in documents, but this repo's own prose uses them on
-# nearly every line by choice, so enforcing that turns the hook into noise you
-# would just disable. Kept to the high-signal patterns that stay silent on this
-# repo's real docs (README, AGENTS.md, .claude/README) and still catch slop.
-# To enforce the skill strictly, add -e '—' back.
+# Blank fenced code but preserve line numbers. Quoted errors can still
+# trigger a match, so the suggestions are advisory.
 lint_prose() {
     prose=$(awk 'BEGIN{f=0} /^[[:space:]]*```/{f=!f; print ""; next} {print (f?"":$0)}' "$f")
     d=$(printf '%s\n' "$prose" | grep -nE \
         -e '(^|[^A-Za-z])(has|have|had) been([^A-Za-z]|$)' \
         -e '([Ss]eamless|[Ee]ffortless|[Ll]everage|[Cc]rucial|[Ii]n order to|[Ii]t is worth noting|game.?chang|cutting.edge|best.in.class)')
-    [ -n "$d" ] && out="simple-english (advisory — prose red flags; ignore any inside quoted errors or examples):
+    [ -n "$d" ] && out="Prose suggestions (ignore matches inside quotations and examples):
 $d"
 }
 

@@ -39,7 +39,7 @@ if present, or the template if the target is gone.
 
 ## What the hooks in `settings.json` do
 
-All of them shell out to small scripts so the JSON stays readable:
+The [settings template](settings.template.json) enables the following hooks.
 
 - **tmux badge** (`~/.config/tmux/tmux-agent-state`): `UserPromptSubmit` clears,
   `Stop` sets `done`, `PermissionRequest` / `StopFailure` / a filtered
@@ -55,8 +55,16 @@ All of them shell out to small scripts so the JSON stays readable:
   `new-session`/`new-window`/`split-window` without `-d`, `capture-pane`
   without `-p`, and `send-keys` into any pane this session did not create.
   `hooks/tmux-record-pane.sh` (`PostToolUse`) is how it knows which panes
-  those are. These used to be three sentences in `CLAUDE.md`; a hook holds
-  every time, a sentence does not.
+  those are.
+- **Destructive commands** (`hooks/destructive-guard.sh`, `PreToolUse` on Bash)
+  ask for approval before common operations such as `git reset --hard`.
+  Both guards check command text. Shell wrappers and alternative spellings
+  can evade these checks.
+- **Lint on edit** (`hooks/lint-on-edit.sh`, `PostToolUse`) reports issues
+  in the edited file when the matching linter is installed.
+
+`hooks/artifact-reindex.sh` is optional. Only machines with the matching
+local index should register it for `PostToolUse` on `Artifact`.
 
 ## Bootstrapping a fresh machine
 

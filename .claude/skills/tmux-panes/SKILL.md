@@ -22,8 +22,10 @@ or when the user asks for it; long output alone is not a reason to start tmux.
 When running inside tmux, `$TMUX` and `$TMUX_PANE` identify the inherited
 server and pane. They may be unset in other clients; check them instead of
 assuming this tool call runs in tmux. The inherited pane belongs to the user,
-so never send input to `-t "$TMUX_PANE"`. Omit `-t` to mean "the active pane"
-on purpose, or resolve an id first:
+so never send input to `-t "$TMUX_PANE"`. Omit `-t` for `split-window` when
+splitting the active pane. For `send-keys`, always use the same socket and
+the literal `%N` you recorded when creating the pane. Run each tmux command
+separately. The Claude hook rejects tmux command lists joined with `\;`.
 
 ```sh
 tmux list-panes -a -F '#{pane_id} #{session_name}:#{window_index}.#{pane_index} #{pane_current_command}'
@@ -81,13 +83,14 @@ pane they are reading you in; a window takes none, and they reach it with
 `prefix Tab` or `prefix w`.
 
 ```sh
-tmux new-window -d -n <job> -c /abs/dir -P -F '#{pane_id}' \
-  'sh -c "<cmd> 2>&1 | tee ~/.cache/agent-logs/<job>.log"'
+tmux new-window -d -n tests -c /abs/dir -P -F '#{pane_id}' \
+  '{ make test; echo "exit=$?"; } 2>&1 | tee ~/.cache/agent-logs/tests.log'
 ```
 
 Check the exact pane ID with `tmux list-panes -a -F '#{pane_id}' | grep -Fxq '%7'`.
 When the pane disappears, read the **log**. The pane's output disappears with
-it. Report the summary and log path.
+it. Check the final `exit=` line for the command's status. A missing status
+means the result is unknown. Report the summary and log path.
 
 ## Page it right now — a popup
 
@@ -139,8 +142,8 @@ tmux capture-pane -p -J -t %7          # -J unwraps wrapped lines
 tmux capture-pane -p -J -S -200 -t %7  # with scrollback
 ```
 
-A pane dies with its command and takes the output with it, so tee anything you
-need afterwards: `'<cmd> 2>&1 | tee ~/.cache/agent-logs/<job>.log'`.
+A pane dies with its command and takes the output with it. Use the logging
+example above to keep both the output and exit status.
 `remain-on-exit` is no substitute — a dead pane captures as `Pane is dead
 (status N)`, not as your output. `~/.cache/agent-logs/` is the agreed scratch
 dir; `prefix g` pages anything in it.

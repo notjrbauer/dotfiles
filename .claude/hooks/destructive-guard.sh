@@ -33,19 +33,31 @@ has_short() { printf '%s' "$1" | grep -qE -- "(^|[[:space:]])-[A-Za-z]*$2[A-Za-z
 # --force-with-lease, since the boundary requires whitespace/end/=)?
 has_long()  { printf '%s' "$1" | grep -qE -- "(^|[[:space:]])$2([[:space:]]|=|\$)"; }
 
-# One subcommand per line, same split and normalization as tmux-guard.sh: only a
-# subcommand whose command WORD is git/rm/gh is inspected, so a url or message
-# that merely mentions "git push --force" (a different command word: echo, gh
-# pr comment, …) is never a false positive.
-printf '%s\n' "$cmd" | sed -E 's/(&&|\|\||;|\|)/\n/g' | while IFS= read -r c; do
-    c=$(printf '%s' "$c" | sed -E 's/^[[:space:]]*//; s/^(sudo[[:space:]]+)?(command[[:space:]]+|env([[:space:]]+[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*)*[[:space:]]+)*//; s#^[^[:space:]]*/(git|rm|gh)([[:space:]]|$)#\1\2#')
+# Check direct git/rm/gh commands. These patterns are a prompt for common
+# mistakes, not a shell parser.
+# Keep quoted arguments and escaped separators intact when splitting a line.
+printf '%s\n' "$cmd" | awk '{
+    while (match($0, /"([^"\\]|\\.)*"|\047[^\047]*\047|\\.|[;&|]/)) {
+        part = substr($0, RSTART, RLENGTH)
+        printf "%s%s", substr($0, 1, RSTART-1), (part ~ /^[;&|]$/ ? "\n" : part)
+        $0 = substr($0, RSTART+RLENGTH)
+    }
+    print
+}' | while IFS= read -r c; do
+    c=$(printf '%s' "$c" | sed -E 's/^[[:space:]]*//; s/^(sudo[[:space:]]+)?(command[[:space:]]+|env[[:space:]]+|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*//; s#^[^[:space:]]*/(git|rm|gh)([[:space:]]|$)#\1\2#')
 
     case $c in
         git\ *)
             # The subcommand is the first non-option token after `git`, skipping
             # the global options that take an argument (-C dir, -c k=v) and any
             # other leading -flag. `git -C /r push --force` still resolves to push.
-            sub=$(printf '%s\n' "$c" | awk '{for(i=2;i<=NF;i++){if($i=="-C"||$i=="-c"){i++;continue} if($i ~ /^-/)continue; print $i; exit}}')
+            sub=$(printf '%s\n' "$c" | awk '{
+                gsub(/"[^"]*"|\047[^\047]*\047/, "_")
+                for (i=2; i<=NF; i++) {
+                    if ($i=="-C" || $i=="-c" || $i=="--git-dir" || $i=="--work-tree") { i++; continue }
+                    if ($i !~ /^-/) { print $i; exit }
+                }
+            }')
             case $sub in
                 reset)
                     has_long "$c" '--hard'  && ask "git reset --hard destroys uncommitted changes — stash first, then approve if you meant it"
@@ -55,23 +67,30 @@ printf '%s\n' "$cmd" | sed -E 's/(&&|\|\||;|\|)/\n/g' | while IFS= read -r c; do
                     # `git checkout -b`, `--orphan`, or a branch name are safe.
                     has_long "$c" '--' && ask "git checkout -- discards file modifications — stash first, then approve if you meant it" ;;
                 restore)
-                    # --staged / -S only unstages (safe); anything else touches
-                    # the worktree and discards changes.
-                    { has_long "$c" '--staged' || has_short "$c" S; } \
-                        || ask "git restore discards uncommitted changes — use --staged to only unstage, or approve if you meant it" ;;
+                    # --staged alone leaves the worktree intact. -SW changes both.
+                    if ! has_long "$c" '--staged' && ! has_short "$c" S ||
+                       has_long "$c" '--worktree' || has_short "$c" W; then
+                        ask "git restore discards uncommitted changes — use --staged to only unstage, or approve if you meant it"
+                    fi ;;
                 clean)
                     { has_long "$c" '--dry-run' || has_short "$c" n; } && continue
                     { has_long "$c" '--force' || has_short "$c" f; } \
                         && ask "git clean -f permanently deletes untracked files — 'git clean -n' previews; approve if you meant it" ;;
                 push)
-                    has_long "$c" '--force-with-lease' && continue   # the safe force
-                    { has_long "$c" '--force' || has_short "$c" f; } \
-                        && ask "git push --force overwrites remote history — prefer --force-with-lease, or approve if you meant it" ;;
+                    # --force-with-lease alone doesn't match the exact --force
+                    # check. A leading + forces an individual refspec.
+                    if has_long "$c" '--force' || has_short "$c" f ||
+                       printf '%s\n' "$c" | grep -qE "[[:space:]]['\"]?\\+[^[:space:]]"; then
+                        ask "A forced push can overwrite remote history — prefer --force-with-lease, or approve if you meant it"
+                    fi ;;
                 branch)
                     # -D (or --delete --force) force-deletes without a merge check;
                     # -d is the safe delete.
-                    { has_short "$c" D || { has_long "$c" '--delete' && { has_long "$c" '--force' || has_short "$c" f; }; }; } \
-                        && ask "git branch -D force-deletes a branch without a merge check — 'git branch -d' is the safe delete; approve if you meant it" ;;
+                    if ! has_short "$c" D; then
+                        has_long "$c" '--delete' || has_short "$c" d || continue
+                        has_long "$c" '--force' || has_short "$c" f || continue
+                    fi
+                    ask "git branch -D force-deletes a branch without a merge check — 'git branch -d' is the safe delete; approve if you meant it" ;;
                 stash)
                     case $c in
                         *stash\ drop*)  ask "git stash drop permanently deletes a stash — check 'git stash list' first, then approve" ;;
@@ -85,17 +104,25 @@ printf '%s\n' "$cmd" | sed -E 's/(&&|\|\||;|\|)/\n/g' | while IFS= read -r c; do
             # Only the recursive-and-force form is guarded; a plain `rm file` is
             # left alone. If every target is a known-safe build/cache/tmp dir,
             # it passes without a prompt.
-            { has_short "$c" r || has_long "$c" '--recursive'; } || continue
+            { has_short "$c" '[rR]' || has_long "$c" '--recursive'; } || continue
             { has_short "$c" f || has_long "$c" '--force'; }     || continue
             unsafe=$(printf '%s\n' "$c" | awk '{
                 seen=0
                 for(i=2;i<=NF;i++){
                     t=$i
+                    if(t ~ /^[0-9]*[<>]+$/){i++;continue}
+                    if(t ~ /^[0-9]*[<>]/)continue
                     if(t=="--"){seen=1;continue}
                     if(!seen && substr(t,1,1)=="-")continue
                     gsub(/^["'"'"']|["'"'"']$/,"",t)
+                    if(t ~ /(^|\/)\.\.(\/|$)/){print t;exit}
                     if(t ~ /^(\.\/)?(node_modules|dist|build|coverage|__pycache__|\.cache|\.next|\.turbo)(\/|$)/)continue
-                    if(t ~ /^(\/tmp|\/var\/tmp|\/private\/tmp)(\/|$)/)continue
+                    # Only named entries, never the entire temporary directory.
+                    if(sub(/^\/(var\/|private\/)?tmp\/+/, "", t)){
+                        sub(/^(\.\/+)+/, "", t)
+                        if(t!="" && t!="." && t!="*")continue
+                        print $i;exit
+                    }
                     if(t ~ /(\/|^)scratchpad(\/|$)/)continue
                     print t; exit
                 }

@@ -14,6 +14,6 @@ cwd=$(printf '%s' "$in" | jq -r '.cwd // ""')
 [ -d "$cwd" ] || exit 0
 common=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0
 repo=$(basename "$(dirname "$common")")
-branch=$(git -C "$cwd" rev-parse --abbrev-ref HEAD 2>/dev/null)
+branch=$(git -C "$cwd" symbolic-ref --quiet --short HEAD 2>/dev/null)
 jq -nc --arg t "$repo@${branch:-detached}" \
     '{hookSpecificOutput:{hookEventName:"SessionStart",sessionTitle:$t}}'
