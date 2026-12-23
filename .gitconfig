@@ -51,16 +51,21 @@
   prompt = false
   trustExitCode = true
 
+[difftool "nvimdiff"]
+  cmd = nvim -d \"$LOCAL\" \"$REMOTE\"
+
 [merge]
   # Include summaries of merged commits in newly created merge commit messages
   log = 1000
   tool = nvimdiff
 	conflictStyle = zdiff3
 
-[mergetool "nvimdiff"]
-  cmd = nvim -d \"$LOCAL\" \"$REMOTE\" \"$MERGED\" -c 'wincmd w' -c 'wincmd J'
-  trustExitCode = true
+[mergetool]
   keepBackup = false
+
+[mergetool "nvimdiff"]
+  cmd = nvim -d \"$LOCAL\" \"$REMOTE\" \"$MERGED\" -c '$wincmd w' -c 'wincmd J'
+  trustExitCode = true
 
 [log]
   decorate = short
@@ -95,10 +100,13 @@
   dc = d --staged
   dm = d --word-diff-regex=.
   doctor = remote -v show origin
-  fl = l -u
-  stat = --no-pager diff --stat
+  fl = log -u
+  stat = diff --stat
   st = status -sb
   stashes = stash list
+
+[pager]
+  stat = false
 
 [init]
 	defaultBranch = main
@@ -117,9 +125,7 @@
 [help]
 	autocorrect = prompt
 
-; Machine-local overrides LAST so they win — work identity, signing keys.
-; Seeded by install.sh; never tracked. Keeps the personal email out of
-; work-machine commits.
+; Machine-local defaults, followed by per-directory identity overrides.
 [include]
 	path = ~/.gitconfig.local
 
