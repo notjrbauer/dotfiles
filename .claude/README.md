@@ -42,8 +42,12 @@ if present, or the template if the target is gone.
 The [settings template](settings.template.json) enables the following hooks.
 
 - **tmux badge** (`~/.config/tmux/tmux-agent-state`): `UserPromptSubmit` clears,
-  `Stop` sets `done`, `PermissionRequest` / `StopFailure` / a filtered
-  `Notification` set `wait` (and send a WezTerm toast), `SessionEnd` clears.
+  `Stop` marks background work done. Permission requests, failures and
+  elicitation dialogs send a toast and flag a pane that needs attention
+  when it is out of focus. `SessionEnd` clears the badge.
+  If an older setup sends two toasts per prompt, keep the `PermissionRequest`
+  hook and remove `permission_prompt` from the `Notification` matcher for
+  `tmux-agent-state`. Leave any other notification handlers alone.
 - **resume after reboot**: `SessionStart` stores the session id as the tmux
   pane option `@claude_session`; `tmux-snapshot` records it and a restore
   types `claude -r <id>` into the pane, unsent.
@@ -55,7 +59,8 @@ The [settings template](settings.template.json) enables the following hooks.
   `new-session`/`new-window`/`split-window` without `-d`, `capture-pane`
   without `-p`, and `send-keys` into any pane this session did not create.
   `hooks/tmux-record-pane.sh` (`PostToolUse`) is how it knows which panes
-  those are.
+  those are. Use plain fields such as `#{pane_id}` in read commands.
+  The guard rejects literal shell jobs in tmux read formats.
 - **Destructive commands** (`hooks/destructive-guard.sh`, `PreToolUse` on Bash)
   ask for approval before common operations such as `git reset --hard`.
   Both guards check command text. Shell wrappers and alternative spellings

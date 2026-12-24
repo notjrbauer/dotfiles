@@ -114,8 +114,10 @@ task, and the window list becomes the to-do list.
 
 Navigation needs no prefix. Bare `C-h/j/k/l` is Vim- and fzf-aware: when the
 pane's foreground program is nvim/vim or fzf the key is passed through
-(`if-shell -F` on `#{pane_current_command}`, no `ps` fork), otherwise tmux
-moves. Neovim's own `C-h/j/k/l` maps hop to the adjacent tmux pane at a window
+using `#{pane_current_command}`. When tmux sees a shell, `C-j` and `C-k`
+also check the pane's foreground processes for fzf. This covers `ts` and
+zsh widgets that keep the shell in front. Otherwise tmux moves.
+Neovim's own `C-h/j/k/l` maps hop to the adjacent tmux pane at a window
 edge (`init.lua`'s `win_or_tmux`), so the same keys walk splits and panes as one
 grid; fzf keeps `C-j/C-k` for its list. `C-Space` and `C-\` get the same
 treatment, so blink's manual-complete trigger and `:terminal`'s `C-\ C-n` exit
@@ -212,7 +214,7 @@ in two places without you looking:
   here. The window goes pink in the list, and WezTerm and Ghostty flash and
   bounce the dock. `C-a M-n` / `C-a M-p` jump between alerting windows.
 - **the badge.** Claude hooks run `~/.config/tmux/tmux-agent-state`, which sets a
-  window option the window list renders: a red `!` means that window wants you
+  window option the window list renders: a red `!` means a pane outside your current focus wants you
   (a permission prompt, an elicitation, or a session that died on an API
   error). A green `*` means it finished with no background tasks while you were
   in another window or session. A bell alone adds a red `!` only to a

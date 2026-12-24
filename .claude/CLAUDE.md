@@ -101,6 +101,7 @@ tmux. Long-running or scrollable output can go in its own session, window,
 or split. Otherwise use the client's foreground or background tools.
 
 Tmux invocations, read-back, and cleanup: the `tmux-panes` skill. Bindings:
-`docs/tmux.md` in the dotfiles repo. A `PreToolUse` hook denies the three
-traps — a create without `-d`, a `capture-pane` without `-p`, `send-keys`
-into a pane you didn't create — so a denial there is the rule, not a fluke.
+`docs/tmux.md` in the dotfiles repo. The `PreToolUse` hook requires `-d`
+when creating panes, windows and sessions, and `-p` for `capture-pane`.
+Send keys only to panes you created. Use plain tmux fields in read commands.
+The guard rejects shell jobs in format strings.
