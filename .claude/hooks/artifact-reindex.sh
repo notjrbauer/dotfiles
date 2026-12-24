@@ -9,9 +9,12 @@ source_path=$(jq -er '
   elif (.cwd | strings | startswith("/")) then .cwd + "/" + $p
   else empty end
 ' 2>/dev/null) || exit 0
-directory=$(CDPATH='' cd -P "$(dirname "$source_path")" 2>/dev/null && pwd -P) || exit 0
-docs="$HOME/dev/billing-docs"
-knowledge="$HOME/dev/billing-knowledge"
+physical_dir() {
+  CDPATH='' cd -P "$1" 2>/dev/null && pwd -P
+}
+directory=$(physical_dir "$(dirname "$source_path")") || exit 0
+docs=$(physical_dir "$HOME/dev/billing-docs") || docs="$HOME/dev/billing-docs"
+knowledge=$(physical_dir "$HOME/dev/billing-knowledge") || knowledge="$HOME/dev/billing-knowledge"
 case "$directory/" in
   "$knowledge/"*)
     [ -f "$knowledge/tools/knowledge.py" ] || exit 0
