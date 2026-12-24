@@ -81,10 +81,13 @@ A request to check a named source covers that read. Follow workspace approval ru
 ## EchoSpool
 
 When explicitly asked for EchoSpool, load the shared `echospool` skill.
-Use `echospool agent` for repository reviews. Fable 5.2 xhigh runs in
-native Claude Code. OMP can call it through EchoSpool. Recover existing
-agent tasks with `echospool agent pickup` and the original caller, workflow
-and step. Use `echospool demand task ID` for older demand and snapshot tasks.
+Use `echospool agent` for checkout reviews. Fable 5.2 xhigh runs in native
+Claude Code. OMP can be the caller. After a disconnect, use `echospool agent resume`
+in the original checkout with the original caller and workflow. Use
+`agent wait` for a pending step and `agent pickup` for its saved receipt.
+Stop on `inspection`. Never resubmit or acknowledge automatically.
+Use `echospool team resume ID` for teams.
+Use `echospool demand task ID` for older demand and snapshot tasks.
 
 ## Terminal workflows
 

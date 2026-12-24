@@ -2,59 +2,94 @@
 
 EchoSpool lets Codex, Claude Code and interactive OMP consult an independently
 running agent over A2A. The sibling `../echospool` checkout owns the shared
-caller skill and Herdr launcher. The section names below refer to
-`../echospool/README.md`. Install the links from this checkout.
+caller skill and Herdr launcher. Install the links from this checkout.
+Use the installed `echospool` skill for detailed commands and permission checks.
 
 ```sh
 ./install.sh --echospool
 ```
 
 Set `ECHOSPOOL_SOURCE` to an absolute checkout path when it lives elsewhere.
-The installer links the same skill into `~/.agents/skills/echospool` for Codex
-and `~/.claude/skills/echospool` for Claude Code. The launcher is linked at
+Codex and OMP read `~/.agents/skills/echospool`. Claude Code reads
+`~/.claude/skills/echospool`. Both links point to the same skill.
+The installer also links the launcher at
 `~/.local/bin/herdr-echospool`. Existing real files and foreign symlinks receive
 the installer's normal backup treatment. Rerunning keeps existing correct links.
 
 ## Review a working tree
 
-Install one CLI from the sibling checkout. Keep Kafka running and sign in to
-the requested native client. From Codex, Claude Code or OMP, ask “Use EchoSpool
-with Fable 5.2 xhigh to review this working tree and verify the findings.”
-The shared skill sends one brief. The reviewer can list, search and read the
-screened checkout. Fable runs through native Claude Code. OMP can be the caller.
+Keep Kafka running and sign in to the requested native client. From Codex,
+Claude Code or OMP, ask “Use EchoSpool with Fable 5.2 xhigh to review this
+working tree and verify the findings.” The default reviewer runs in native
+Claude Code. OMP can be the caller. The reviewer can list, search and read
+the screened checkout.
+
+Install the CLI once from the dotfiles root.
 
 ```sh
-(cd ../echospool && GOBIN="$HOME/.local/bin" go install ./cmd/echospool)
-echospool providers
+(cd "${ECHOSPOOL_SOURCE:-../echospool}" && GOBIN="$HOME/.local/bin" go install ./cmd/echospool)
+```
+
+In the checkout you want reviewed, compare routes and preview the selection.
+A stopped on-demand receiver starts on the first approved request.
+
+```sh
+echospool discover -routes
 echospool agent -preview
 ```
 
-Inspect the selected files and exclusions. Use `-include-untracked` for both
-preview and submission if approved new files belong in scope. Kafka retains exchanges.
-The provider can receive the selected contents and charge for turns.
+Check the paths, exclusions and contents. The provider can receive every
+selected file. Kafka retains the brief and replies. Each turn can use
+allowance. Include `-include-untracked` on both preview and submission only
+when the new files are approved. For a diagnosis another agent will act on,
+use `-evidence` on both commands and check the citations before handing it on.
 
-Use the preview's `revision` and your actual caller label (`codex`, `claude`
-or `omp`). The default reviewer is native Claude Code with Fable 5.2 at
-`xhigh`. OMP is only a caller for Fable. For native Codex add
-`-runtime codex -model ID` and choose a supported effort.
+Set `revision` to the previewed revision. For each new review, replace
+`dotfiles-123` with a unique workflow and use your actual caller (`codex`,
+`claude` or `omp`). For a native Codex reviewer, check `echospool providers`
+and add `-runtime codex -model ID`.
 
 ```sh
 echospool agent -caller codex -workflow dotfiles-123 -step inspect \
-  -revision "$revision" -async 'Trace startup. Check shortcuts and cite reproducible bugs.'
-echospool agent pickup -caller codex -workflow dotfiles-123 -step inspect
+  -revision "$revision" 'Trace startup. Check shortcuts and cite reproducible bugs.'
 ```
 
-The first request starts the shared receiver. To recover an existing task,
-run only the pickup command with its original caller, workflow and step.
-Pickup still works after idle shutdown. Answer a question in a new step with `-task ID -context ID` on
-the same workflow and revision. For a follow-up after completion, keep
-`-context ID` and omit `-task`. Check uncertain sends before retrying.
+### Resume a review in another session
 
-[Agent activity](http://127.0.0.1:18082/#activity) shows local receipts,
-native activity and matching exchanges. A heartbeat only confirms a receiver
-sample. Look for a completed task and verify its answer locally. A specialist
-team requires an explicit private plan. See `docs/specialist-teams.md` in
-the EchoSpool checkout.
+Keep the original checkout, route, caller and workflow. Start with the
+workflow summary. Add `-wait 10m -notify` to ring the terminal bell when work
+finishes or needs attention. Closing the terminal ends the wait and
+leaves the review alone.
+
+```sh
+echospool agent resume -caller codex -workflow dotfiles-123
+```
+
+| What you need | Command for this example |
+| --- | --- |
+| Wait for an asynchronous step | `echospool agent wait -caller codex -workflow dotfiles-123 -step inspect` |
+| Read the saved receipt, even after idle shutdown | `echospool agent pickup -caller codex -workflow dotfiles-123 -step inspect` |
+| Find live questions | `echospool agent questions -caller codex -workflow dotfiles-123` |
+| Check whether a follow-up is available | `echospool agent threads -caller codex -workflow dotfiles-123` |
+
+Only answer a step listed in `questions`. Use a new step with `-answer inspect`
+for a question or `-followup inspect` when the completed step shows
+`resume=followup`. The [dashboard](http://127.0.0.1:18082/#activity) is
+optional. A heartbeat only shows receiver activity. Check the saved task
+and verify findings locally.
+
+On `inspection`, reconcile the original receipt and any side effects.
+Never replay a turn or acknowledge it automatically. Acknowledgment can
+release queued work. Use `agent cancel-workflow` only to close a workflow
+permanently. Cancellation cannot undo work already performed.
+
+### Reconnect to a specialist team
+
+Use `echospool team resume ID -wait 10m -notify` for an approved team.
+Read worktree paths with `echospool team status ID` and replies with
+`echospool handoff SENDER REQUEST_ID`. Inspect a lost worker before
+authorizing a replacement. `echospool team cancel ID` withdraws the grant.
+See `docs/specialist-teams.md` in the EchoSpool checkout for plans and limits.
 
 ## Review selected files
 
@@ -102,13 +137,14 @@ printf '%s' "$brief" | echospool-snapshot "${selection[@]}" \
 Repeat the identical command to resume. Check `coverage.json` for completed
 line ranges and exclusions, then verify the findings in `findings.md`.
 
-Ask for a scout when you want a path traced with file and line references.
-A separate scout before a review costs another model turn. For snapshot
-examples, see “Review files or trace a code path” in the EchoSpool README.
+For a trace of approved text, check `echospool discover -routes -skill repo-scout`.
+Use the workspace reviewer when the trace needs file tools. A separate
+scout costs another model turn. Only use the Docker OMP scout on explicit
+request. See `docs/review-routes.md` in the EchoSpool checkout for examples.
 The receiver stops after ten idle minutes. The next request or legacy task lookup
 restarts it. An empty inbox roster is normal.
 
-On macOS, follow “Inspect a conversation” in the EchoSpool README. Run the
+On macOS, see `docs/operations.md` in the EchoSpool checkout. Run the
 observer installer with `--text` to see retained messages at
 [the local dashboard](http://127.0.0.1:18082/).
 The login service saves metadata only. Use `--no-text` to hide live text.
@@ -133,7 +169,8 @@ and whether the service is running. Atlas and Nova are the default peer IDs.
 Atlas implements the built-in Go review. It receives the selected text, can
 ask for clarification and returns a review artifact. Keep the chosen origin,
 task ID and context ID when replying to a clarification.
-For peer configuration, see “Find an agent by what it can do” in the EchoSpool README.
+For peer configuration, see “Find an agent by what it can do” in the
+EchoSpool checkout’s `docs/peers.md`.
 
 ## Choose where new work belongs
 
@@ -153,8 +190,8 @@ To start Atlas from Herdr after Kafka is ready, run
 `ECHOSPOOL_OMP_LOGIN=1 ECHOSPOOL_MODEL=anthropic/claude-sonnet-4-6 herdr-echospool --review "$PWD" "$HOME/.local/state/echospool/atlas-review"`
 to use your existing OMP Anthropic login. You can also use the reviewer state path for
 its isolated login. The general Nova launcher uses the separate path shown
-below. “Start the reviewer” in the EchoSpool README
-covers plain terminal startup, returning clarification and reading the result.
+below. See “Start the reviewer” in the EchoSpool checkout’s `docs/peers.md`
+for terminal startup, clarification and result retrieval.
 
 Build `echospool` and install the official `a2a` CLI separately. With Kafka
 running, start the launcher from a Herdr pane:
