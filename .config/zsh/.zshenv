@@ -48,6 +48,11 @@ DISABLE_EXA=false                    # set true to fall back from eza to plain l
 # and brew's later fpath[1,0]= too.
 typeset -U fpath FPATH
 
+# Starship defaults to ~/.config even when install.sh links the prompt elsewhere.
+if [[ -n $XDG_CONFIG_HOME && -z $STARSHIP_CONFIG ]]; then
+  export STARSHIP_CONFIG="$XDG_CONFIG_HOME/starship.toml"
+fi
+
 # ---- Toolchain env ----
 # Deliberately $HOME, not Go's ~/go default: this predates the default and is
 # why ~/bin and ~/pkg exist on this machine. Changing it strands both.

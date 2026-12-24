@@ -39,10 +39,33 @@ ln -s "$tmp/missing" "$XDG_CONFIG_HOME/nvim"
 ./install.sh >/dev/null
 [ "$HOME/.gitconfig" -ef .gitconfig ]
 [ "$XDG_CONFIG_HOME/nvim" -ef .config/nvim ]
+if command -v zsh >/dev/null; then
+  # Load the installed bootstrap without starting plugins or a login shell.
+  env -u STARSHIP_CONFIG zsh -f -c '
+    source "$HOME/.zshenv"
+    [[ $STARSHIP_CONFIG -ef .config/starship.toml ]]'
+  STARSHIP_CONFIG="$tmp/custom.toml" zsh -f -c '
+    source "$HOME/.zshenv"
+    [[ $STARSHIP_CONFIG == "$1" ]]' zsh "$tmp/custom.toml"
+fi
 # Exercise the installed hook pair with synthetic tool events. No tmux server
 # is started, and the same pane ID on a different server stays off limits.
 if command -v jq >/dev/null; then
   hooks="$HOME/.claude/hooks"
+  if command -v stylua >/dev/null; then
+    # A nested working directory must still use the checkout's Lua style.
+    mkdir -p "$tmp/lua/nested"
+    echo 'indent_type = "Spaces"' > "$tmp/lua/.stylua.toml"
+    printf 'if ... then\n    print(...)\nend\n' > "$tmp/lua/nested/example.lua"
+    lint_lua() {
+      jq -nc --arg path "$tmp/lua/nested/example.lua" '{tool_input:{file_path:$path}}' |
+        (cd "$tmp/lua/nested" && "$hooks/lint-on-edit.sh")
+    }
+    lint_lua > "$tmp/result"
+    [ ! -s "$tmp/result" ]
+    echo 'print(  1)' >> "$tmp/lua/nested/example.lua"
+    lint_lua | jq -e '.hookSpecificOutput.additionalContext | contains("stylua")' >/dev/null
+  fi
   hook_event() {
     jq -nc --arg cmd "$1" '{session_id:"abcd",tool_input:{command:$cmd},tool_response:{stdout:"%2\n"}}'
   }

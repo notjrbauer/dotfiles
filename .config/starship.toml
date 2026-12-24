@@ -27,11 +27,11 @@ truncation_length = 3          # show up to 3 trailing path components
 truncate_to_repo = false       # show the actual path tail, not just repo root
 truncation_symbol = "…/"       # marker shown when the path was shortened
 style = "blue"
-read_only = " "
+read_only = " [ro]"
 read_only_style = "red"
 
 [git_branch]
-symbol = " "
+symbol = ""
 style = "purple"
 
 [git_status]
@@ -43,8 +43,7 @@ format = "[$duration]($style) "
 style = "yellow"
 
 [python]
-symbol = " "
-format = 'using [${symbol}${version}]($style) '
+format = 'using [$version]($style) '
 style = "green"
 
 [jobs]

@@ -322,7 +322,8 @@ if (( $+commands[tmux] )); then
   ts() {
     local list sel
     (( $+commands[fzf] )) || { print -u2 "ts: fzf is not installed"; return 1 }
-    list=$(tmux list-sessions -F $'#{session_name}\t#{session_windows} win#{?session_attached, (attached),}' 2>/dev/null) \
+    # Without -u, tmux in the C locale replaces the tab with an underscore.
+    list=$(tmux -u list-sessions -F $'#{session_name}\t#{session_windows} win#{?session_attached, (attached),}' 2>/dev/null) \
       || { print -u2 "ts: no tmux server running"; return 1 }
     sel=$(print -r -- "$list" | fzf --height=40% --reverse --prompt='session> ') || return
     sel="${sel%%$'\t'*}"                     # names may contain spaces; split on the tab
@@ -446,7 +447,7 @@ if (( $+commands[tmux] )); then
   if (( $+functions[compdef] )); then
     _tmux_session_names() {
       local -a names
-      names=(${(f)"$(tmux list-sessions -F '#{session_name}' 2>/dev/null)"})
+      names=(${(f)"$(tmux -u list-sessions -F '#{session_name}' 2>/dev/null)"})
       compadd -a names
     }
     # tsvc's first arg is a session, everything after it is the command to run.

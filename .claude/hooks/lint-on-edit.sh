@@ -35,7 +35,7 @@ ext=${f##*/}; case $ext in *.*) ext=${ext##*.} ;; *) ext='' ;; esac
 
 case $ext in
     lua)
-        if have stylua; then d=$(stylua --check "$f" 2>&1) || out="stylua (not formatted):
+        if have stylua; then d=$(stylua --search-parent-directories --check "$f" 2>&1) || out="stylua (not formatted):
 $d"; fi
         if [ -z "$out" ] && have luacheck; then d=$(luacheck --no-color --codes "$f" 2>&1) || out="luacheck:
 $d"; fi ;;
