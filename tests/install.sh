@@ -66,6 +66,18 @@ if command -v jq >/dev/null; then
     echo 'print(  1)' >> "$tmp/lua/nested/example.lua"
     lint_lua | jq -e '.hookSpecificOutput.additionalContext | contains("stylua")' >/dev/null
   fi
+  if command -v shellcheck >/dev/null; then
+    for shell in zsh fish bash; do
+      printf "#!/usr/bin/env %s\necho \$1\n" "$shell" > "$tmp/script"
+      jq -nc --arg path "$tmp/script" '{tool_input:{file_path:$path}}' |
+        "$hooks/lint-on-edit.sh" > "$tmp/result"
+      if [ "$shell" = bash ]; then
+        grep -q SC2086 "$tmp/result"
+      else
+        [ ! -s "$tmp/result" ]
+      fi
+    done
+  fi
   hook_event() {
     jq -nc --arg cmd "$1" '{session_id:"abcd",tool_input:{command:$cmd},tool_response:{stdout:"%2\n"}}'
   }
@@ -74,11 +86,13 @@ if command -v jq >/dev/null; then
   for cmd in 'tmux -Ldev new-window' 'tmux new-window -ndev git diff -d' \
              'tmux split-window -h docker run -d image' 'tmux -Lproj capture-pane' \
              'tmux -L agent-test list-panes \; send-keys -t %9 q' \
+             "tmux list-panes -F '#(example)'" "tmux display-message -p '#(example)'" \
              "tmux list-panes ';' new-window" 'tmux list-panes ";" capture-pane'; do
     hook_event "$cmd" | "$hooks/tmux-guard.sh" |
       jq -e '.hookSpecificOutput.permissionDecision == "deny"' >/dev/null
   done
   for cmd in 'tmux split-window -c /tmp -dh -l 40% bash' 'tmux capture-pane -pJ -S -200' \
+             "tmux list-panes -F '#{pane_id}'" "tmux display-message -p '#{pane_title}'" \
              "tmux new-window -d 'make test; read answer'"; do
     hook_event "$cmd" | "$hooks/tmux-guard.sh" > "$tmp/result"
     [ ! -s "$tmp/result" ]
@@ -262,7 +276,8 @@ installer=.config/nvim/scripts/install-nvim-nightly.sh
 release 'echo first'
 "$installer" >/dev/null
 release 'echo stable'
-"$installer" stable >/dev/null
+"$installer" stable > "$tmp/stable"
+grep -Fq "'nvim-stable' does not resolve to '$HOME/.local/bin/nvim-stable'" "$tmp/stable"
 [ "$("$HOME/.local/bin/nvim-stable" --version)" = stable ]
 if NVIM_BIN_LINK="$HOME/.local/bin/nvim" "$installer" stable > "$tmp/refused" 2>&1; then fail; fi
 if NVIM_PREFIX="$HOME/.local/nvim-nightly" "$installer" stable > "$tmp/refused" 2>&1; then fail; fi
@@ -304,6 +319,7 @@ if "$installer" > "$tmp/legacy" 2>&1; then fail; fi
 grep -q 'touch .*\.dotfiles-nvim' "$tmp/legacy"
 [ "$("$NVIM_BIN_LINK" --version)" = next ]
 touch "$NVIM_PREFIX/.dotfiles-nvim"
-"$installer" >/dev/null
+PATH="$tmp:$PATH" "$installer" > "$tmp/custom-output"
+if grep -q '^note:' "$tmp/custom-output"; then fail; fi
 [ "$("$NVIM_BIN_LINK" --version)" = upgraded ]
 echo "Installer checks passed"

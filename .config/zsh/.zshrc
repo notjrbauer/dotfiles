@@ -57,6 +57,10 @@ fi
 # ~/.local/share/zsh/site-functions holds completions no package ships in a
 # usable form — _cargo (rustup), _uv, _golang (zsh's own _go completes gccgo,
 # not go). bootstrap.sh writes them; the dir-mtime probe below sees new ones.
+# Non-login system zsh inherits the prefix but rebuilds FPATH from scratch.
+if [[ -n $HOMEBREW_PREFIX ]]; then
+  fpath=("$HOMEBREW_PREFIX/share/zsh/site-functions"(N/) $fpath)
+fi
 fpath=("${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions"(N) $fpath)
 fpath+=("${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins/fast-syntax-highlighting"(N/))
 [[ -d "$HOME/.docker/completions" ]] && fpath=("$HOME/.docker/completions" $fpath)

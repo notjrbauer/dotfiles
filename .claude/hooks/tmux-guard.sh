@@ -1,6 +1,5 @@
 #!/bin/sh
-# tmux-guard — PreToolUse hook on Bash. Enforces the three tmux traps that
-# ~/.claude/CLAUDE.md and the tmux-panes skill can only ask for:
+# tmux-guard checks direct tmux commands in Claude's Bash PreToolUse hook.
 #
 #   1. new-session / new-window / split-window need -d, or they steal focus
 #      from whatever the user is looking at.
@@ -8,6 +7,7 @@
 #      the user's next paste inserts a screen scrape.
 #   3. send-keys goes only to a pane this session created — tmux-record-pane
 #      (PostToolUse) records every pane id a `-P -F '#{pane_id}'` printed.
+#   4. Read commands must not include shell jobs in tmux formats.
 #
 # These checks cover direct invocations. Denied calls include a reason so
 # the caller can correct the command.
@@ -55,6 +55,12 @@ tmux_invocation() {
                 server = flag ":" socket
             }
             verb = arg[i]
+            if (verb ~ /^(list-.*|ls|show-.*|display-message|has-session)$/) {
+                for (i++; i<=n; i++) {
+                    if (index(arg[i], "#(")) { print "job"; exit }
+                }
+                next
+            }
             # Options that take a value, attached or separate. Stop at the
             # child command so e.g. docker run -d cannot count as tmux -d.
             kind = "create"
@@ -126,6 +132,7 @@ printf '%s\n' "$cmd" | split_outside_quotes | while IFS= read -r c; do
         exit 0
     fi
     case $verb in
+        job) deny "tmux: use plain fields in read commands. Shell jobs in formats are not allowed." ;;
         chain) deny "tmux: run one tmux command per invocation so each command and its pane can be checked" ;;
         attached) deny "tmux: creating a session/window/pane without -d steals the user's focus — add -d" ;;
         buffer) deny "tmux: capture-pane without -p clobbers the user's paste buffer — add -p" ;;

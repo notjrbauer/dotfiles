@@ -175,8 +175,9 @@ echo "==> linked  $BIN_LINK -> $PREFIX/bin/nvim"
 echo "==> version:"
 printf '%s\n' "$version" | sed -n '1,3p'
 
-if ! command -v nvim >/dev/null 2>&1; then
+name=${BIN_LINK##*/}
+if ! resolved=$(command -v -- "$name") || [[ ! "$resolved" -ef "$BIN_LINK" ]]; then
   echo ""
-  echo "note: 'nvim' is not on your PATH yet. Ensure '$link_dir' is on \$PATH."
+  echo "note: '$name' does not resolve to '$BIN_LINK'. Check the order of directories on \$PATH."
 fi
 echo "==> done."

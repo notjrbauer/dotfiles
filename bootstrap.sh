@@ -183,15 +183,23 @@ fi
 # Both ship their own installer and land in ~/.local/bin (already on PATH via
 # .zprofile). Upgrades are `herdr update` / `omp update`, not brew.
 #   https://herdr.dev/tui/docs/install/   https://omp.sh/docs/quickstart
+# A failed download must never feed a partial script to the shell.
+run_vendor_installer() (
+  local script
+  script=$(mktemp) || exit 1
+  trap 'rm -f "$script"' EXIT
+  curl -fsSL "$1" > "$script" && sh < "$script"
+)
+
 export PATH="$HOME/.local/bin:$PATH"
 if ! command -v herdr >/dev/null 2>&1; then
   echo "==> installing herdr…"
-  curl -fsSL https://herdr.dev/install.sh | sh \
+  run_vendor_installer https://herdr.dev/install.sh \
     || echo "warn: herdr install failed — https://herdr.dev/tui/docs/install/"
 fi
 if ! command -v omp >/dev/null 2>&1; then
   echo "==> installing omp…"
-  curl -fsSL https://omp.sh/install | sh \
+  run_vendor_installer https://omp.sh/install \
     || echo "warn: omp install failed — https://omp.sh/docs/quickstart"
 fi
 # The herdr<->omp bridge: writes ~/.omp/agent/extensions/herdr-omp-agent-state.ts

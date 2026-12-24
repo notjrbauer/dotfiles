@@ -56,7 +56,10 @@ $d"; } ;;
         # Extensionless: shell only if the shebang says so — covers the repo's
         # own tmux-snapshot / tmux-agent-state and the hook scripts.
         IFS= read -r shebang < "$f" 2>/dev/null || shebang=''
-        case $shebang in '#!'*sh*) lint_shell ;; esac ;;
+        # Match the interpreter, not the "sh" suffix in zsh or fish.
+        if printf '%s\n' "$shebang" | grep -Eq '^#![[:space:]]*([^[:space:]]*/)?(env[[:space:]]+(-S[[:space:]]+)?)?(ba|da|k)?sh([[:space:]]|$)'; then
+            lint_shell
+        fi ;;
 esac
 
 [ -n "$out" ] || exit 0

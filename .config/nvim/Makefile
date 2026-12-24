@@ -42,7 +42,7 @@ clean:
 	@cache="$${XDG_CACHE_HOME:-$${HOME:?}/.cache}/$${NVIM_APPNAME:-nvim}"; \
 	  rm -rf -- "$$cache/luac" "$$cache/catppuccin"
 
-install nightly:
+install nightly upgrade:
 	@echo "⬇️  Installing Neovim Nightly..."
 	$(NVIM_INSTALL) nightly
 	@echo "✅ Neovim Nightly installed."
@@ -51,12 +51,6 @@ stable:
 	@echo "⬇️  Installing Neovim stable..."
 	$(NVIM_INSTALL) stable
 	@echo "✅ Neovim stable installed."
-
-# Re-download the latest nightly in place (same as install; kept for `reset`).
-upgrade:
-	@echo "⬆️  Upgrading Neovim Nightly..."
-	$(NVIM_INSTALL) nightly
-	@echo "✅ Neovim Nightly upgraded."
 
 # nvim-treesitter's install()/update() are async; init.lua parks the task in
 # _G.ts_pending so a headless run can block on it instead of letting +qa kill a

@@ -157,7 +157,7 @@
     ],
     "Notification": [
       {
-        "matcher": "permission_prompt|elicitation_dialog|elicitation_url_dialog",
+        "matcher": "elicitation_dialog|elicitation_url_dialog",
         "hooks": [
           {
             "type": "command",

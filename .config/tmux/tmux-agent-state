@@ -41,9 +41,8 @@ state=${1:-}
 # The same audio file herdr plays for its own toasts ([ui.sound] path in
 # ~/.config/herdr/config.toml, relative to that file), so an agent sounds the
 # same in and out of herdr. Untracked and optional: no file, no sound.
-# Backgrounded so the hook returns before the clip ends. One permission
-# prompt fires two hooks (PermissionRequest and Notification) within
-# milliseconds, so a play is skipped while the clip is still sounding.
+# Return before the clip ends. Older installations can send more than
+# one event for a prompt, so skip playback while the clip is sounding.
 ALERT_SOUND="${XDG_CONFIG_HOME:-$HOME/.config}/herdr/sounds/alert.mp3"
 play_alert() {
     [ -f "$ALERT_SOUND" ] && command -v afplay >/dev/null 2>&1 || return 0
@@ -56,7 +55,12 @@ case "$state" in
     # already answered must not outlive the answer.
     running|clear) tmux set-option -w -t "$pane" -u @agent 2>/dev/null ;;
     wait)
-        tmux set-option -w -t "$pane" @agent wait 2>/dev/null
+        # No arrival hook will clear a badge in the pane already in focus.
+        if [ "$(tmux display-message -p -t "$pane" '#{&&:#{pane_active},#{&&:#{window_active},#{session_attached}}}' 2>/dev/null)" = 1 ]; then
+            tmux set-option -w -t "$pane" -u @agent 2>/dev/null
+        else
+            tmux set-option -w -t "$pane" @agent wait 2>/dev/null
+        fi
         # Desktop toast. Claude Code has no WezTerm notification channel, but
         # WezTerm renders OSC 777 as a system notification, and tmux forwards
         # it from the pane's tty when wrapped in a DCS passthrough
