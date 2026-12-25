@@ -99,7 +99,7 @@ opt.sessionoptions = { "buffers", "curdir", "tabpages", "winsize", "help", "glob
 opt.shortmess:append({ W = true, I = true, c = true, C = true })
 opt.smoothscroll = true
 opt.virtualedit = "block"
-opt.wrap = false
+opt.wrap = true
 opt.linebreak = true
 opt.breakindent = true
 opt.winminwidth = 5
