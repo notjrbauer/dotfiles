@@ -1,9 +1,45 @@
-# EchoSpool on demand
+# EchoSpool reviews and teams
 
-EchoSpool lets Codex, Claude Code and interactive OMP consult an independently
-running agent over A2A. The sibling `../echospool` checkout owns the shared
-caller skill and Herdr launcher. Install the links from this checkout.
-Use the installed `echospool` skill for detailed commands and permission checks.
+Use the shared `echospool` skill when someone asks for EchoSpool. Codex,
+Claude Code or OMP can lead the work from the terminal. The lead recommends
+the reviewers, handles their questions and checks the evidence.
+
+## Choose a review
+
+| Request | Start with |
+| --- | --- |
+| “Review this working tree.” | [One workspace reviewer](#review-a-working-tree). Inspect the preview and exclusions first. |
+| “Review this PR.” | One read-only reviewer at the exact revision. Add a documentation specialist if requested or if the sources disagree. |
+| “Review our E2E implementation.” | An implementation reviewer and an independent QA reviewer. Compare their findings by case and revision. |
+| “Check and fix our E2E flow.” | Backend, frontend and QA reviewers on the same cases. Reproduce a failure before proposing a writer and a separate patch review. |
+
+Try a recommendation without starting any agents.
+
+```sh
+echospool plan 'Check and fix our E2E flow'
+```
+
+The CLI recognizes a limited set of phrases. If it asks questions, give the
+lead your original request with its constraints. Keep the requested models,
+accounts and exclusions. A review alone never authorizes running an E2E
+test, sending live test transactions, changing code or applying a patch.
+
+Group covered reviews in one objective per checkout. Use a graph for
+eligible single-task objectives across checkouts. Show each role, revision,
+file grant and limit before asking for launch approval. A graph approval
+covers its listed objectives. Check any uncovered review separately.
+
+Specialists only receive the context and tools granted to them. Pass the
+relevant case IDs, evidence and acceptance criteria. For a specialist who
+needs to look up more evidence, grant `team_knowledge` access to the approved
+sources at their pinned revisions. A lead's MCP connections and skills
+do not automatically carry over.
+
+## Install the shared skill
+
+The sibling `../echospool` checkout owns the skill and Herdr launcher.
+Install the links from this checkout. Use the shared skill for commands
+and permission checks.
 
 ```sh
 ./install.sh --echospool
@@ -82,6 +118,24 @@ On `inspection`, reconcile the original receipt and any side effects.
 Never replay a turn or acknowledge it automatically. Acknowledgment can
 release queued work. Use `agent cancel-workflow` only to close a workflow
 permanently. Cancellation cannot undo work already performed.
+
+### Find the original work
+
+Open [Runs](http://127.0.0.1:18082/) for participants and results, or
+[Agent activity](http://127.0.0.1:18082/#activity) for registered schedules.
+Answer questions in the lead terminal. The dashboard is optional.
+
+| Saved work | Read it without starting a new review |
+| --- | --- |
+| One objective | `echospool team objective status BUNDLE` |
+| Cross-checkout graph | `echospool team objective graph status GRAPH` with the original graph file |
+| Registered schedule | `echospool team schedule status ID` |
+| Managed team | `echospool team resume ID` |
+
+Use the original state directory and broker. A missing dashboard entry
+does not mean a run failed. Inspect the receipt before considering a retry.
+Follow the shared skill for launch approvals. Only the operator can answer
+an interactive launch prompt. Accepting the result is a separate decision.
 
 ### Reconnect to a specialist team
 

@@ -13,7 +13,7 @@ of landing in a public repo.
 | Find where a dotfile belongs or test a change in this repo | [Repository conventions](../../AGENTS.md) cover placement and installation. [verify-project](../../.agents/skills/verify-project/SKILL.md) lists the checks for each kind of change. |
 | Change a personal workflow shared across repos | [Personal skills](../skills/). OMP also reads `~/.claude/skills`. Selected skills, such as `file-artifacts`, have an additional link in `~/.agents/skills`. |
 | Change a reviewer's instructions or OMP tool access | Edit the brief in this directory for review behavior. Edit the [OMP adapter](../../.omp/agent/agents/README.md) for OMP tools and model selection. |
-| Review a checkout with EchoSpool | Use the [shared workspace review](../../docs/echospool.md#review-a-working-tree). For an existing task, use pickup with its original IDs. |
+| Request an EchoSpool review | [Choose a reviewer or a team](../../docs/echospool.md#choose-a-review). [Recover existing work](../../docs/echospool.md#find-the-original-work) with the original IDs. |
 
 ## Choosing a rule, skill or subagent
 

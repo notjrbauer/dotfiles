@@ -60,10 +60,11 @@ documented in the Brewfile itself, and the neovim nightly-vs-brew split in
 
 ## The specialists
 
-For an explicit EchoSpool review, load the shared `echospool` skill and
-follow the [workspace review and pickup instructions](docs/echospool.md#review-a-working-tree).
-Use `echospool agent` for repository reviews. Fable 5.2 xhigh runs in
-native Claude Code with OMP supported only as a caller.
+When asked for EchoSpool, load the shared `echospool` skill.
+[Choose a review](docs/echospool.md#choose-a-review) before dispatch.
+Use `echospool agent` for a single checkout review. For a team, agree on
+roles, evidence and launch scope first. [Recover existing work](docs/echospool.md#find-the-original-work)
+before starting another review.
 
 Use the [agent and skill roster](.claude/agents/README.md) to find a reviewer,
 a path-scoped rule or the source of a shared skill. The roster also covers
